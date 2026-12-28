@@ -215,6 +215,7 @@ input[type='range']::-moz-range-thumb {
   font-weight: 600;
 }
 .belt {
+  container: belt / inline-size;
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 8px;
@@ -243,15 +244,16 @@ input[type='range']::-moz-range-thumb {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 34px));
   gap: 5px;
   justify-content: center;
 }
 #line button {
   padding: 0;
-  width: 34px;
-  height: 34px;
-  min-height: 34px;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 1;
   display: grid;
   place-items: center;
   border-radius: 9px;
@@ -266,9 +268,14 @@ input[type='range']::-moz-range-thumb {
   inset: -7px -3px;
 }
 #line svg {
-  width: 21px;
-  height: 21px;
+  width: min(21px, 80%);
+  height: auto;
   stroke-width: 2.1;
+}
+@container belt (max-width: 339px) {
+  #line {
+    grid-template-columns: repeat(4, minmax(0, 34px));
+  }
 }
 #line button:hover {
   background: #dfe5ff;

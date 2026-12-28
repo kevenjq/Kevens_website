@@ -772,10 +772,8 @@ const minis = $$('article'),
     scraper: { belt: 'Job ads come in', head: 'BeautifulSoup reads them', tray: 'Matches land here' },
     camera: { iris: 'OpenCV sees a face', body: 'App in KivyMD', lock: 'Accounts in MySQL' },
     car: { car: 'You steer', road: 'The track, in pygame', arm: 'Holds the car' },
-    tailor: { sheet: 'My CV', needle: 'Takes in what is too wide', scissors: 'Cut off what does not belong' },
-    ninja: { bowl: 'Noodles without end', mouth: 'Always hungry', arm: 'Never drops one' },
+    tailor: { sheet: 'The CV', needle: 'Takes in what is too wide', scissors: 'Cut off what does not belong' },
     houses: { beach: 'Beach houses', nature: 'Nature houses', city: 'Apartments' },
-    quotes: { drums: 'Picture, quote and colour', button: 'One press', cat: 'Cats only' },
   };
 let cur = 0;
 say();
@@ -1246,9 +1244,7 @@ function hands() {
     scraper: m => m.want((m.wish = ((m.wish ?? 0) + 1) % 3)),
     camera: m => m.look(),
     tailor: m => m.tap(),
-    ninja: m => m.tap(),
     houses: m => m.tap(),
-    quotes: m => m.tap(),
   };
   const up = e => {
     if (e.pointerId !== d?.id) return;
