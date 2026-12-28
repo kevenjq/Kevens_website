@@ -72,9 +72,13 @@ const full = p => ({ ...KIT, ...p });
 export function paint(q, now = false) {
   const p = full(q),
     next = flat(order.map(k => p[k]));
+  /* the old paint is what covers most of the window: a wave that has hardly begun is forgotten */
   if (now) U.uPalA.value = next;
-  else U.uPalA.value = U.uPalB.value;
-  U.uInkA.value = now ? new T.Vector3(...hex(p.ink)) : U.uInkB.value;
+  else if (U.uWipe.value >= 0.5) {
+    U.uPalA.value = U.uPalB.value;
+    U.uInkA.value = U.uInkB.value;
+  }
+  if (now) U.uInkA.value = new T.Vector3(...hex(p.ink));
   U.uPalB.value = next;
   U.uInkB.value = new T.Vector3(...hex(p.ink));
   U.uWipe.value = now ? 1 : 0;

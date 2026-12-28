@@ -18,11 +18,14 @@ const H = Math.PI / 2,
   DRIVE = 1; // the roller that the motor turns
 /* the robots in the order of the belt, each fetched when it is needed */
 const LOAD = [
+  () => import('./tailor.js'),
+  () => import('./archive.js'),
   () => import('./emotion.js'),
   () => import('./queens.js'),
   () => import('./recorder.js'),
   () => import('./scraper.js'),
   () => import('./camera.js'),
+  () => import('./houses.js'),
   () => import('./car.js'),
 ];
 /* whole numbers whose distance from zero is a to b */
@@ -42,6 +45,7 @@ export default async function projects(parts) {
   rig.pos = 0;
   rig.isOpen = false;
   rig.minis = minis;
+  rig.cut = true; // only seen beside the words
 
   /* ---------- the conveyor: rails of beams end to end. Bent beams join them and are their legs ---------- */
   const at = (TOP - 0.24) / K,
@@ -113,7 +117,7 @@ export default async function projects(parts) {
     big = new Kit().gear(20, S.a, [0, 0, 0], { d: 0.3 }).axle(0.9, [0, 0, -0.2]).build();
   drive.add(
     new Kit()
-      .motor([dx, at - 14 * M, -z - 1.24], { tail: false })
+      .motor([dx, at - 14 * M, -z - 1.24], { tail: false, plug: false })
       .beam(3, S.dark, [dx - 3 * p, at, -z - p], { face: '-z', a: -H, pins: 'all' })
       .build(),
     big,

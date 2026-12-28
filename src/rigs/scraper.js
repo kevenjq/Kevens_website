@@ -130,8 +130,8 @@ const over = [
 const fall = Array.from({ length: 40 }, (_, i) => {
     const f = (i + 1) / 40,
       w = LAND - fx,
-      k = Math.tan(H - 0.73) * w; // off the wheel in the direction it has there, then ever steeper
-    return [fx + w * f, fy - k * f - (fy - k - floor(LAND) - BR) * f * f, BZ];
+      k = Math.tan(H - 0.73) * w; // off the wheel in the direction it has there, then ever steeper, and past the balls that lie in the box
+    return [fx + w * (f + f * f * (1 - f)), fy - k * f - (fy - k - floor(LAND) - BR) * f * f, BZ];
   }),
   under = [
     [BX, floor(BX) + BR, BZ],
@@ -195,6 +195,13 @@ const SIDE = new Way([
   ...smooth([[PX, 1.235], ...REST, [OUT, 0.6]]).map(c => [c.x, c.z > 0.95 ? TRAY + BR : back(c.z), c.z]),
   [OUT, back(BZ), BZ],
 ]);
+/* In the tray they push each other on in small steps. The two tables differ by a hair, and a row would slip back by that much in
+   every step: so here off() is worked out as the exact reverse of on() */
+SIDE.off = t => {
+  let s = 0;
+  for (let w = t / 2; w > 1e-7; w /= 2) if (SIDE.on(s + w) <= t) s += w;
+  return s;
+};
 const FLOOR = SIDE.near(PX, TRAY + BR, 1.235),
   LAST = SIDE.near(REST[2][0], TRAY + BR, REST[2][1]),
   FIRST = SIDE.off(SIDE.off(LAST)),
@@ -207,9 +214,17 @@ const contact = (from, to, w, lo, hi) => {
   const none = -w * FAR,
     t = Float64Array.from({ length: Math.round((to - from) / D) + 2 }, (_, k) => {
       const { x, y, a } = link(from + k * D),
-        cx = x + w * 0.045 * cos(a) - TIP * sin(a),
-        cy = y + w * 0.045 * sin(a) + TIP * cos(a),
-        d = i => hypot(LOOP.x[i] - cx, LOOP.y[i] - cy) - BR;
+        cx = x - TIP * sin(a), // the middle of its edge, and from there to a corner
+        cy = y + TIP * cos(a),
+        ex = 0.045 * cos(a),
+        ey = 0.045 * sin(a),
+        /* a blade that has only just come round meets the ball behind it with the corner in front, too */
+        d = i => {
+          const u = LOOP.x[i] - cx,
+            v = LOOP.y[i] - cy,
+            front = hypot(u - ex, v - ey);
+          return (w > 0 ? front : min(front, hypot(u + ex, v + ey))) - BR;
+        };
       for (let i = Math.round((w > 0 ? hi : lo) / D), n = Math.round((hi - lo) / D); n > 0; n--, i -= w)
         if (d(i) < 0) return (i - (w * d(i)) / (d(i + w) - d(i))) * D;
       return none;
@@ -266,29 +281,31 @@ export default function scraper() {
   ground.pin([2, 0.27, -1.5], { face: 'y', d: 0.5 });
   rig.add(ground.build(), { from: [0, -7, 0], at: 0 });
   /* a flap lets them through one way only: it carries what stands in the pipe */
-  const flap = rig.add(
-    new Kit()
-      .add(P.box(0.28, 0.03, 0.6), S.a, { at: [-0.14, 0, 0] })
-      .add(P.cyl(0.035, 0.93, 8), S.black, { rot: [H, 0, 0] })
-      .build(),
-    { from: [0, -7, 0], at: 0 },
-  );
+  const FLAP = 0.28,
+    flap = rig.add(
+      new Kit()
+        .add(P.box(FLAP, 0.03, 0.6), S.a, { at: [-FLAP / 2, 0, 0] })
+        .add(P.cyl(0.035, 0.93, 8), S.black, { rot: [H, 0, 0] })
+        .build(),
+      { from: [0, -7, 0], at: 0 },
+    );
   flap.position.set(-1.62, floor(-1.62) - 0.015, BZ);
 
   /* ---------- the rails on their legs, and the small motor that drives the belt ---------- */
+  const belt = { from: [0, 6, 0], at: 0.15 }; // rails, wheels and links hold each other, and the balls lie among them: they arrive in one piece
   const rail = (z, s) => {
     const k = new Kit().beam(9, S.white, [-2, BY, z], { pins: [0, 8], full: [4] });
     for (const x of [-1.25, 1.25]) k.beam(3, S.dark, [x, 0.72, z], { a: H });
     for (const x of s > 0 ? [-BX, BX] : [BX]) k.bush([x, BY, z + s * 0.36], { half: true, slot: S.dark });
     return k;
   };
-  rig.add(rail(BZ + 0.95, 1).build(), { from: [0, -6, 0], at: 0.12, out: [0, 0, 0.9] });
+  rig.add(rail(BZ + 0.95, 1).build(), { ...belt, out: [0, 0, 0.9] });
   rig.add(
     rail(BZ - 0.95, -1)
       .add(P.cyl(0.42, 0.44, 26), S.white, { at: [-BX, BY, -1.77], rot: [H, 0, 0] })
       .beam(2, S.dark, [2, BY - p, -1.675], { a: H, d: 0.26, pins: [1] }) // holds the motor of the arm
       .build(),
-    { from: [0, -6, 0], at: 0.12 },
+    belt,
   );
 
   /* ---------- the belt: a chain of links round two wheels with six sides ---------- */
@@ -299,7 +316,7 @@ export default function scraper() {
     if (i % 3) links.add(P.box(0.09, 0.1, 1.2), S.dark, { at: [0, 0.09, 0], id: i });
     else links.add(P.box(0.09, TIP - 0.04, 0.8), S.dark, { at: [0, TIP / 2 + 0.02, 0], id: i });
   }
-  rig.add(chain.dress(links.build({ lift: true })), { from: [0, 6, 0], at: 0.3 });
+  rig.add(chain.dress(links.build({ lift: true })), belt);
   const ends = [-1, 1].map(s => {
     const six = new T.Shape(
         Array.from(
@@ -310,7 +327,7 @@ export default function scraper() {
       ),
       k = new Kit().add(P.extrude(six, 1.1), S.steel).axle(s < 0 ? 3.3 : 2.8, [0, 0, s < 0 ? -0.18 : 0.07]);
     if (s < 0) k.add(P.cyl(0.34, 0.1, 24), S.a, { at: [0, 0, -1.7], rot: [H, 0, 0] });
-    const o = rig.add(k.build(), { from: [s * 7, 0, 0], at: 0.24 });
+    const o = rig.add(k.build(), belt);
     o.position.set(s * BX, BY, BZ);
     return o;
   });
@@ -348,7 +365,7 @@ export default function scraper() {
   }
   for (const y of [2.1, 2.72]) ramp.add(P.ring(0.58, 0.492, 0.12), S.dark, { at: [PIPE, y, BZ] });
   box(ramp, 0.68, 0.1, 0.24, S.dark, [PIPE + 0.9, 2.72, BZ]);
-  rig.add(ramp.build(), { from: [-8, 4, 0], at: 0.4, out: rampOut });
+  rig.add(ramp.build(), { ...belt, out: rampOut });
 
   /* ---------- the lamp that reads. Its post also carries the two beams between which the slide runs ---------- */
   const up = [0, 1.4, 0],
@@ -361,7 +378,7 @@ export default function scraper() {
     head = rig.add(arch.build(), { from: [0, 8, 0], at: 0.55, out: up });
   rig.anchor('head', head, [EYE, 4.4, BZ + 0.45]);
   const beam = new Kit().add(P.cyl(0.18, 0.85, 20, 0.42), S.lcd, { at: [0, -0.42, 0], noEdges: true }).build(),
-    ray = rig.add(beam, { from: [0, 8, 0], at: 0.8, out: up });
+    ray = rig.add(beam, { from: [0, 8, 0], at: 0.55, out: up });
   ray.position.set(EYE, 3.98, BZ);
 
   /* ---------- the arm: a motor turns a crank, a rod takes the slide along, once out and back for every match ---------- */
@@ -504,7 +521,7 @@ export default function scraper() {
   for (let i = 0; i < N; i++) put(i);
   for (let i = 0; i < N; i++)
     skin.set('ball' + BR, () => P.ball(BR, 22, 14).toNonIndexed(), INTO[kind[i]], new T.Matrix4(), { noEdges: true, id: i });
-  const balls = rig.add(herd.dress(skin.build({ lift: true })), { from: [-6, 6, 0], at: 0.75 });
+  const balls = rig.add(herd.dress(skin.build({ lift: true })), belt);
   rig.anchor('belt', balls, [-1, BY + RIDE, BZ + 0.3]);
 
   /* ---------- how they move ---------- */
@@ -637,12 +654,18 @@ export default function scraper() {
     }
 
     /* the tray: who comes in pushes the others on, as far as there is room for them */
-    for (const i of kept)
-      if (s[i] < FIRST) {
-        const falls = s[i] < FLOOR;
-        s[i] = min(s[i] + (falls ? heavy(i, h) : (v[i] = max(1.6, v[i] * (1 - 0.6 * h))) * h), FIRST);
-        if (falls && s[i] >= FLOOR) v[i] = 2;
-      }
+    for (let k = 0; k < kept.length; k++) {
+      const i = kept[k],
+        a = s[i],
+        meets = k ? SIDE.off(s[kept[k - 1]]) : FAR; // here it hits the one before it, and that takes most of its speed
+      if (a >= FIRST) continue;
+      s[i] += a < FLOOR ? heavy(i, h) : (v[i] = max(1.6, v[i] * (1 - 0.6 * h))) * h;
+      if (a < FLOOR && s[i] > meets) s[i] = min(s[i], max(a, meets) + (v[i] = min(v[i], 3)) * h);
+      if (a < FLOOR && s[i] >= FLOOR) v[i] = 2;
+      s[i] = min(s[i], FIRST);
+    }
+    /* a quick arm still pushes it when it is over the edge already */
+    if (out > was && kept.length) for (const i = kept.at(-1); s[i] < FLOOR && SIDE.at(s[i]).z < FACE + out + BR;) s[i] += D / 4;
     for (let k = kept.length - 2; k >= 0; k--) s[kept[k]] = max(s[kept[k]], SIDE.on(s[kept[k + 1]]));
     const gone = leaving();
     let end = gone < 0 ? FAR : SIDE.off(s[gone]);
@@ -746,13 +769,19 @@ export default function scraper() {
     rod.position.set(SX + 0.365, cy, cz);
     rod.rotation.x = Math.asin(clamp((cy - SY) / (2 * p), -1, 1));
     slide.position.set(SX, SY, FACE + out);
-    /* the flap gives way to a ball above it */
+    /* the flap gives way to a ball above it: that lies on it first, and then leaves over its tip */
     let lift = 0.4;
     for (const i of line) {
       const dx = -1.62 - x[i],
         dy = y[i] - flap.position.y,
-        m = hypot(dx, dy);
-      if (m < 0.75) lift = min(lift, max(0, atan2(dy, dx) - Math.asin(min(1, (BR + 0.015) / m))));
+        m = hypot(dx, dy),
+        r = BR + 0.015,
+        q = sqrt(max(0, m * m - r * r)); // so far from its axis the ball would lie on it
+      if (m < FLAP + r)
+        lift = min(
+          lift,
+          max(0, atan2(dy, dx) - (q < FLAP ? atan2(r, q) : Math.acos(min(1, (FLAP * FLAP + q * q) / (2 * FLAP * m))))),
+        );
     }
     flap.rotation.z = -lift;
     let near = 0;

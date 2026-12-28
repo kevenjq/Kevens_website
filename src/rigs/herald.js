@@ -381,7 +381,7 @@ export default function herald() {
     }),
   );
   const shins = both(s =>
-    limbs.part({ from: [0, 9, 0], at: s < 0 ? 0.1 : 0.14 }, k => {
+    limbs.part({ from: [0, 12, 0], at: s < 0 ? 0.1 : 0.14 }, k => {
       k.add(housing(), S.white)
         .add(P.cyl(0.42, 0.03, 28), S.dark, flat(0, 0, 0.43))
         .add(P.slab(0.94, 0.55, 0.74, 0.06), S.steel, { at: [0, 1.25, 0] })
@@ -402,12 +402,15 @@ export default function herald() {
     }),
   );
   const rods = both(s =>
-    limbs.part({ from: [0, 9, 0], at: s < 0 ? 0.1 : 0.14 }, k =>
+    limbs.part({ from: [0, 12, 0], at: s < 0 ? 0.1 : 0.14 }, k =>
       k.beam(1, S.white, [0, 0, 0], { d: 0.66, plus: [0] }).add(P.cyl(0.2, 1.95, 20), S.steel, { at: [0, -1.175, 0] }),
     ),
   );
-  /* what the motor behind the belt turns: it goes through the belt and through the eye of the rod, and its other end looks out at the back */
-  const hips = both(() => limbs.part({ from: [0, 0, 7], at: 0.24 }, k => k.axle(1.62, [0, 0, -0.01]).axle(0.05, [0, 0, -1.34])));
+  /* what the motor behind the belt turns: it goes through the belt and through the eye of the rod, and its other end looks out at the back.
+     It comes from the side, passes in front of the belt and is pushed in there */
+  const hips = both(s =>
+    limbs.part({ from: [s * 12, 0, 0], at: 0.24, push: 2.2 }, k => k.axle(1.62, [0, 0, -0.01]).axle(0.05, [0, 0, -1.34])),
+  );
 
   /* ---------- body: a belt, a frame that carries the shoulders, the controller for a chest, a neck ---------- */
   const belt = new Kit().add(P.slab(1.7, 0.42, 0.86, 0.08), S.dark, { at: [0, HIP, 0] });
@@ -497,7 +500,7 @@ export default function herald() {
     }),
   );
   const fores = both(s =>
-    limbs.part({ from: [s * 8, 0, 0], at: 0.42 + s * 0.02, push: 0.5 }, k => {
+    limbs.part({ from: [s * 8, 0, 0], at: 0.42 + s * 0.02, push: 0.5, stay: true }, k => {
       k.bent(
         [
           [0, 0],
@@ -520,13 +523,13 @@ export default function herald() {
   /* the claws: a palm, which is a flat motor, and on its three shafts the fingers in front of the panel with rubber under their tips */
   const claws = new Flock(rig),
     palms = both(s =>
-      claws.part({ from: [s * 8, 0, 0], at: 0.48 + s * 0.02, push: 0.4 }, k =>
+      claws.part({ from: [s * 8, 0, 0], at: 0.48 + s * 0.02, push: 0.4, stay: true }, k =>
         k.add(P.slab(0.46, 1.5, 0.22, 0.22, { bevel: 0.09, curve: 6 }), S.dark, { at: [0, 0, 1.285] }),
       ),
     ),
     fingers = both(s =>
       [-1, 0, 1].map(q =>
-        claws.part({ from: [s * 8, 0, 0], at: 0.54 + s * 0.02 + q * 0.015, push: 0.4 }, k =>
+        claws.part({ from: [s * 8, 0, 0], at: 0.54 + s * 0.02 + q * 0.015, push: 0.7 }, k =>
           k
             .bent(
               [
@@ -676,6 +679,7 @@ export default function herald() {
     limbs.lay();
     claws.lay();
   };
+  rig.land = e => e; // here it is told from how far a part goes too far how hard it lands
   const assemble = rig.assemble.bind(rig);
   rig.assemble = k => {
     assemble(k);
@@ -685,6 +689,7 @@ export default function herald() {
       const [x, y, z] = way.from,
         far = (x * q.x + y * q.y + z * q.z) / (x * x + y * y + z * z); // 1: on its way, 0: there, less: too far
       if (far < 0) q.set(0, 0, 0);
+      else if (way.push) q.multiplyScalar(Math.max(0, 1 - 0.025 / far)); // first right in front of its hole, then in
       if (way.heavy) spring = Math.max(spring, -4 * far);
       q.z += way.push * Math.min(1, far < 0 ? -2 * far : 40 * far);
     }

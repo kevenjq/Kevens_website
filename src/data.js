@@ -13,17 +13,6 @@ export const LINE = {
   car: 'M3 16v-3l2-1 2.5-5h8L18 12l3 1v3zM7.5 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16.5 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
 };
 
-/* the seven wheels of the train, and where each was used */
-export const WHEELS = [
-  ['HTML and CSS', 'In every web project here, from the first practice website in 2022 to this one.'],
-  ['TypeScript', 'My first homepage is written in it. It still runs here, in reverse gear.'],
-  ['React', 'Front-end features at Juvigo, and my first homepage.'],
-  ['REST', 'At Juvigo, on both ends of the line.'],
-  ['Java', 'Back-end endpoints at Juvigo, and a card game at university.'],
-  ['PostgreSQL', 'The database behind those endpoints at Juvigo.'],
-  ['Tests', 'Integration tests for the Java endpoints at Juvigo.'],
-];
-
 /* what the machine on stage answers to: the second line of the card that says how it works */
 export const TIPS = {
   keven: ['Poke a letter', 'and it jumps'],

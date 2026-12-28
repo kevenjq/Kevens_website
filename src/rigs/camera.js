@@ -1,6 +1,7 @@
 /* Face-recognition login: a robot that guards a barrier. It looks at you, thinks, and lifts the barrier when it knows the face.
-   A small motor behind the controller turns the big wheel its head stands on, a rod behind the neck makes it nod, and each brow has a drum
-   of its own. The post of the barrier is a stack of discs, the sign for a database: that is where the known faces are. */
+   A small motor behind the controller turns the big wheel its head stands on. Drums are motors too: one on that wheel pushes a rod behind
+   the neck up and down, which makes it nod, and each brow has one of its own. The post of the barrier is a stack of discs, the sign for
+   a database: that is where the known faces are. */
 import * as T from 'three';
 import { SLOT as S } from '../ink.js';
 import * as P from '../parts.js';
@@ -33,7 +34,7 @@ export default function camera() {
     },
   });
   rig.root.scale.setScalar(MINI);
-  rig.add(new Kit().base().build(), { from: [0, -7, 0], at: 0 });
+  rig.add(new Kit().base().build(), { from: [0, -7, 0], at: 0, stay: true });
 
   /* ---------- the guard: two feet, the controller for a body, eyes on a turntable ---------- */
   const feet = new Kit();
@@ -44,14 +45,14 @@ export default function camera() {
   feet
     .beam(4, S.a, [RX - 0.75, 0.74, 1.02], { pins: [0, 3], d: 0.4 })
     .beam(4, S.dark, [RX - 0.75, 2.21, -1.275], { pins: 'all' });
-  rig.add(feet.build(), { from: [0, -6, 0], at: 0.12, out: [0, 0.1, 0] });
+  rig.add(feet.build(), { from: [0, 8, 0], at: 0.12, out: [0, 0.1, 0], stay: true });
   const body = new T.Group(),
     br = new Kit().brain({ w: 2.7, h: 2.35, d: 1.1 }).add(P.cyl(0.5, 0.05, 16), S.dark, { at: [0, 1.2, 0] }),
     e = br.screenAt,
     lcd = screen(e[3], e[4]);
   lcd.position.set(e[0], e[1], e[2]);
   body.add(br.build(), lcd);
-  rig.add(body, { from: [0, 8, 0], at: 0.25, out: [0, 0.6, 0] });
+  rig.add(body, { from: [0, 8, 0], at: 0.25, out: [0, 0.6, 0], stay: true });
   body.position.set(RX, 2.3, 0);
   rig.anchor('body', body, [-1.0, -0.6, 0.55]);
   /* the motor behind it stands on its plate, and its small wheel turns the big one */
@@ -70,9 +71,9 @@ export default function camera() {
       .gear(40, S.steel, [0, 0, 0], { face: 'y', d: 0.3 })
       .add(P.cyl(0.2, 0.27, 20), S.dark, { at: [0, 0.215, 0] })
       .add(P.ball(0.17, 12, 6), S.dark, { at: [0, NECK - WHEEL, 0], noEdges: true })
-      .bush([0, 0.2, -p], { face: 'y', half: true })
+      .add(P.cyl(0.22, 0.24, 20), S.dark, { at: [0, 0.2, -p] })
       .build(),
-    { from: [0, 8, 0], at: 0.45, out: [0, 1.15, 0] },
+    { from: [0, 8, 0], at: 0.45, out: [0, 1.15, 0], stay: true },
   );
   turn.position.set(RX, WHEEL, 0);
   const head = new T.Group();
@@ -83,7 +84,7 @@ export default function camera() {
       )
       .add(P.cyl(0.22, 0.31, 20), S.dark, { at: [-BROW[0], BROW[1], 0.35], rot: [H, 0, 0] })
       .add(P.cyl(0.22, 0.31, 20), S.dark, { at: [BROW[0], BROW[1], 0.35], rot: [H, 0, 0] })
-      .axle(0.44, [0, -0.03, -p], { face: 'y' })
+      .axle(0.43, [0, -0.035, -p], { face: 'y' })
       .build(),
   );
   const brows = [-1, 1].map(s => {
@@ -155,7 +156,7 @@ export default function camera() {
       ],
       { n: 20 },
     );
-  rig.add(wires.build(), { from: [0, 6, -4], at: 0.86, out: [0.1, 0.35, -1.6] });
+  rig.add(wires.build(), { from: [0, 0, -9], at: 0.86, out: [0.1, 0.35, -1.6] });
 
   /* ---------- running: look 2.2 s, think .9 s, open 2.4 s, close ---------- */
   const T1 = 2.2,
@@ -176,8 +177,9 @@ export default function camera() {
     busy = ALL - t;
   };
   rig.update = ({ w = 0, dt, ptr, still }) => {
-    /* its time runs with the shaft; whoever taps on it gets an answer even if the motor is off */
-    const pace = Math.max(Math.min(2.5, Math.abs(w) / IDLE), busy > 0 ? 1 : 0),
+    /* its time runs with the shaft; whoever taps on it gets an answer even if the motor is off. Taken apart it rests: nothing is connected */
+    const whole = clamp(1 - rig.o * 6),
+      pace = Math.max(Math.min(2.5, Math.abs(w) / IDLE) * whole, busy > 0 ? 1 : 0),
       go = pace * dt;
     busy = Math.max(0, busy - go);
     t = still ? T2 + 1 : (t + go) % ALL;
@@ -185,7 +187,7 @@ export default function camera() {
       open = t > T2 && t < T3;
     say(seeks ? 'look' : t < T2 ? 'think' : open ? 'yes' : 'look');
     /* it scans while it looks, and holds still while it thinks */
-    const quick = Math.max(1, pace) * dt,
+    const quick = Math.max(whole, pace) * dt,
       free = seeks && up < 0.02, // the barrier passes close to its face: until it lies again, the head does not lean that way
       wantYaw = ptr.x * 0.5 + (seeks ? 0.3 * Math.sin(t * 5.2) * smooth(clamp((T1 - t) / 0.8)) : 0),
       wantPitch = ptr.y * 0.14 + (open ? 0.1 * Math.sin((t - T2) * 9) * Math.exp(-(t - T2) * 2) : 0);

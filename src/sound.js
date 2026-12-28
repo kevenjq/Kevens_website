@@ -84,7 +84,7 @@ export class Sound {
     this.teeth.playbackRate.setTargetAtTime(Math.max(0.05, v), t, 0.05);
   }
   #hit(freq, q, dur, vol, at = 0, type = 'bandpass') {
-    if (!this.on) return;
+    if (!this.on || this.c.state !== 'running') return; // asleep, it would all come at once when it wakes up
     const c = this.c,
       s = c.createBufferSource(),
       f = c.createBiquadFilter(),
@@ -100,7 +100,7 @@ export class Sound {
     s.start(t, Math.random() * 0.5, dur + 0.05);
   }
   #tone(freq, dur, vol, at = 0, type = 'sine', to = freq) {
-    if (!this.on) return;
+    if (!this.on || this.c.state !== 'running') return; // asleep, it would all come at once when it wakes up
     const c = this.c,
       o = c.createOscillator(),
       g = c.createGain(),

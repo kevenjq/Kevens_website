@@ -123,13 +123,17 @@ export default function recorder() {
         .bush([b + s * 0.36, UP.y, UP.z], { face: 'x', half: true })
         .bush([s < 0 ? b : a + 0.36, LO.y, LO.z], { face: 'x', half: s > 0 });
     if (s < 0) k.beam(2, S.dark, [b - p, FOOT.y, JOIN.z], { face: 'x', a: Math.PI, pins: [0] }); // the motor's tail lies on this
-    rig.add(k.build(), { from: [s * 6, 0, 0], at: 0.36, out: [s * 0.8, 0, 0] });
+    rig.add(k.build(), { from: [s * 6, 0, 0], at: 0.36, out: [s * 0.8, 0, 0], stay: true });
   }
 
   /* ---------- between them: the board under the paper, and the sponge ---------- */
   const mid = new Kit(),
+    board = P.slab(2 * IN - 0.5, BED - 0.24, 0.14, 0.08, { curve: 4 }),
     { z: bz, y: by } = way(BED / 2, -0.12);
-  mid.add(P.slab(2 * IN - 0.5, BED - 0.24, 0.14, 0.08, { curve: 4 }), S.steel, { at: [PX, by, bz], rot: [-H - SLOPE, 0, 0] });
+  const q = board.attributes.position; // its lower end is cut slanting, so that the roller below it can turn
+  for (let i = 0; i < q.count; i++) if (q.getY(i) < 0 && q.getZ(i) < 0) q.setY(i, q.getY(i) + 0.18);
+  board.computeVertexNormals();
+  mid.add(board, S.steel, { at: [PX, by, bz], rot: [-H - SLOPE, 0, 0] });
   const { z: wz, y: wy, a: wa } = way(WIPE, THICK / 2 + 0.01);
   mid
     .add(P.slab(PW + 0.1, 0.62, THICK - 0.03, 0.12, { bevel: 0.03, curve: 4 }), S.b, { at: [PX, wy, wz], rot: [-H - wa, 0, 0] })
@@ -270,7 +274,7 @@ export default function recorder() {
     ],
     34,
     'z',
-    { from: [0, 0, -8], at: 0.8, out: [0, 0, -0.6] },
+    { from: [0, 0, -8], at: 0.8, out: [0, 0, -2.2] }, // so far that the posts, which go aside, pass in front of it
   );
 
   /* ---------- running ---------- */

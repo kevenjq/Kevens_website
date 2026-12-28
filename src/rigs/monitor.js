@@ -1,7 +1,7 @@
 /* Reverse: a robot on tracks backs up and carries a screen in a frame of beams. My first homepage runs inside the frame,
    so the frame is seen straight from the front. A motor behind the screen turns the axle at the back, two wheels on it pull the tracks,
-   and because the shaft turns backwards, so does all of that. The lids over its eyes turn on an axle through its head. */
-import * as T from 'three';
+   and because the shaft turns backwards, so does all of that. A small motor on the back of the screen turns its head,
+   and the lids over its eyes turn on an axle through that. */
 import { SLOT as S, print } from '../ink.js';
 import * as P from '../parts.js';
 import { Kit, Swarm, p, pose } from '../kit.js';
@@ -45,9 +45,14 @@ export default function monitor() {
   /* behind the top: what joins its two halves and carries the head, and what the lamps stand on */
   f.beam(5, S.black, [-1, yt, z - p], { face: 'y', full: [0, 1, 3, 4] });
   for (const s of [-1, 1]) f.beam(3, S.black, [s * 3.6 - p, yt, z - p], { face: 'y', full: ALL });
+  /* on the back of the screen a small motor for the wheel under the head */
+  f.add(P.slab(0.84, 0.6, 0.88, 0.1, { curve: 3 }), S.steel, { at: [0, yt - 0.29, -0.9] });
+  f.add(P.slab(0.76, 0.3, 0.8, 0.08, { curve: 3 }), S.dark, { at: [0, yt - 0.745, -0.86] });
+  for (const i of [-1, 0, 1]) f.add(P.box(0.05, 0.34, 0.03), S.black, { at: [i * 0.17, yt - 0.29, -1.345] });
   rig.add(f.build(), { from: [0, 9, 0], at: 0.2 });
 
-  /* ---------- eyes on top, that look where the pointer is: the wheel turns them, the ball on it lets them nod ---------- */
+  /* ---------- eyes on top, that look where the pointer is: the wheel turns them, the ball on it lets them nod.
+     The head sits on the wheel and the lids on the head: whatever one of them does, the next goes along with it ---------- */
   const NECK = yt + 0.573,
     EYE = 0.697; // from the ball to the middle of the eyes
   const wheel = rig.add(
@@ -59,36 +64,42 @@ export default function monitor() {
     { from: [0, 8, 0], at: 0.62 },
   );
   wheel.position.z = z - p;
+  const pinion = rig.add(
+    new Kit().gear(8, S.white, [0, 0, 0], { face: 'y', d: 0.2 }).axle(0.46, [0, -0.13, 0], { face: 'y' }).build(),
+    { from: [0, 8, 0], at: 0.62 }, // together with the wheel, or their teeth would clash
+  );
+  pinion.position.set(0, yt + 0.36, z - 3 * p);
   const head = rig.add(new Kit().put([0, EYE, 0], 'z', 0, k => k.eyes({ gap: 1.56, r: 0.58 })).build(), {
     from: [0, 8, 0],
     at: 0.75,
   });
-  /* both lids are on one axle that goes through the middle of the eyes, so they swing down in front of them */
-  const lids = new Kit(),
-    UP = [0.86, 0.51], // a lid that is open: above the axle, and in front of it
+  head.position.y = NECK;
+  wheel.add(head.parent);
+  /* the axle of the lids goes through the middle of the eyes, so they swing down in front of them. Each lid brings its half of it
+     and is pushed into the head from its side */
+  const UP = [0.86, 0.51], // a lid that is open: above the axle, and in front of it
     end = [UP[0] + p * Math.sin(0.12), UP[1]],
-    arm = Math.hypot(...end);
-  for (const s of [-1, 1])
-    lids
-      .put([s * 0.78, ...UP], 'z', s * 0.12, k => k.beam(3, S.a, [-p, 0, 0], { pins: [1], d: 0.3 }))
-      .add(P.slab(arm + 0.3, 0.3, 0.1, 0.15, { curve: 5 }), S.white, {
-        m: pose([s * 1.555, end[0] / 2, end[1] / 2], 'x', Math.PI - Math.atan2(...end)),
-      })
-      .axle(0.34, [s * 1.47, 0, 0], { face: 'x' })
-      .axle(0.24, [s * 1.52, ...end], { face: 'x' });
-  const lid = lids.build(),
-    lidded = new T.Group();
-  lid.position.y = EYE;
-  lidded.add(lid);
-  rig.add(lidded, { from: [0, 7, 3], at: 0.85 });
-  for (const g of [head, lidded]) {
-    g.position.set(0, NECK, z - p);
-    g.rotation.order = 'YXZ';
-  }
+    arm = Math.hypot(...end),
+    lids = [-1, 1].map(s => {
+      const lid = rig.add(
+        new Kit()
+          .put([s * 0.78, ...UP], 'z', s * 0.12, k => k.beam(3, S.a, [-p, 0, 0], { pins: [1], d: 0.3 }))
+          .add(P.slab(arm + 0.3, 0.3, 0.1, 0.15, { curve: 5 }), S.white, {
+            m: pose([s * 1.555, end[0] / 2, end[1] / 2], 'x', Math.PI - Math.atan2(...end)),
+          })
+          .axle(0.34, [s * 1.47, 0, 0], { face: 'x', r: 0.09 })
+          .axle(0.2, [s * 1.56, ...end], { face: 'x', r: 0.09 }) // thin and short, or it would show in the hole of the lid
+          .build(),
+        { from: [s * 10, 1, 0], at: 0.85 }, // over the lamps
+      );
+      lid.position.y = EYE;
+      head.add(lid.parent);
+      return lid;
+    });
 
   /* ---------- lamps left and right: they blink while it backs up ---------- */
   const lamp = [-1, 1].map(s => {
-    const g = rig.add(new Kit().lens([0, 0, 0]).build(), { from: [s * 9, 0, 0], at: 0.8 });
+    const g = rig.add(new Kit().lens([0, 0, 0]).build(), { from: [s * 14, 0, 0], at: 0.8 });
     g.position.set(s * 3.6, yt + 0.72, z + 0.1);
     const { aSlot } = g.fill.geometry.attributes;
     return { aSlot, bulb: [...aSlot.array.keys()].filter(i => aSlot.array[i] === S.a) };
@@ -120,12 +131,14 @@ export default function monitor() {
     .cable(
       [
         [0, AY + 2.32, BACK - 0.7],
-        [0, AY + 2.45, BACK - 1],
-        [0, AY + 3.05, BACK - 0.7],
+        [0, AY + 2.38, BACK - 0.9],
+        [0, AY + 2.53, BACK - 1.02],
+        [0, AY + 2.73, BACK - 1.03],
+        [0, AY + 3.2, BACK - 0.5],
         [0, AY + 3.35, BACK + 0.4],
         [0, 0.2, -0.6],
       ],
-      { n: 14 },
+      { n: 24 },
     );
   hull.beam(7, S.white, [-1.5, 0.835, -0.695], { pins: [0, 3, 6] });
   for (const s of [-1, 1])
@@ -137,7 +150,7 @@ export default function monitor() {
       .add(P.cyl(0.3, 0.1, 22), S.a, { at: [s * 2.2, TY + 0.02, 1.68], rot: [H, 0, 0] })
       .add(P.cyl(0.19, 0.14, 18), S.b, { at: [s * 2.2, TY + 0.02, 1.7], rot: [H, 0, 0] });
   hull.panel(5.4, 1.2, S.white, [0, TY + 0.02, 1.72], { d: 0.1, r: 0.1, pins: false });
-  rig.add(hull.build(), { from: [0, -6, 0], at: 0 });
+  rig.add(hull.build(), { from: [0, -6, 0], at: 0, stay: true });
   const plate = print(2.5, 0.48, (c, w, h) => {
     c.scale(0.01, 0.01);
     c.textAlign = 'center';
@@ -146,13 +159,13 @@ export default function monitor() {
     c.fillText('KQ 2025', w * 50, h * 50 + 2, w * 96);
   });
   plate.position.set(0, TY + 0.02, 1.776);
-  rig.add(plate, { from: [0, -6, 0], at: 0 });
+  rig.add(plate, { from: [0, -6, 0], at: 0, stay: true });
 
   const axles = [FRONT, BACK].map(q => {
     const k = new Kit().axle(9.8, [0, 0, 0], { face: 'x' });
     for (const s of [-1, 1]) k.gear(24, S.steel, [s * 4.35, 0, 0], { face: 'x', d: 1 });
     if (q === BACK) k.hub(S.a, [0, 0, 0], { face: 'x' }).bush([-0.52, 0, 0], { face: 'x', half: true });
-    const o = rig.add(k.build(), { from: [0, -6, 0], at: 0.05 });
+    const o = rig.add(k.build(), { from: [0, -6, 0], at: 0, stay: true }); // it runs in the beams, so it comes with them
     o.position.set(0, AY, q);
     return o;
   });
@@ -212,11 +225,11 @@ export default function monitor() {
     a = still ? 0 : damp(a, ptr.x * 0.5, 5, dt);
     b = still ? 0 : damp(b, ptr.y * 0.22, 5, dt);
     wheel.rotation.y = a;
-    head.rotation.x = lidded.rotation.x = b;
-    head.rotation.y = lidded.rotation.y = a;
+    pinion.rotation.y = P.mesh(H, a, 24, 8); // it stands behind the wheel
+    head.rotation.x = b;
     /* twice in a turn of the shaft the lids go down and up again */
     const u = ((th % Math.PI) + Math.PI) % Math.PI;
-    lid.rotation.x = still || u > BLINK ? 0 : 0.93 * Math.sin((u / BLINK) * Math.PI) ** 2;
+    lids[0].rotation.x = lids[1].rotation.x = still || u > BLINK ? 0 : 0.93 * Math.sin((u / BLINK) * Math.PI) ** 2;
     const go = th * 1.9;
     for (const move of tracks) for (let i = 0; i < L; i++) lay(move[i], i * LINK + go);
     for (const o of axles) o.rotation.x = go / RT + TAU / 48; // half a tooth on, so that the noses meet gaps

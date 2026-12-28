@@ -17,6 +17,7 @@ import { Rig, back, clamp, damp, smooth } from '../rig.js';
 const H = Math.PI / 2,
   STEPS = 5,
   TIME = 0.62, // seconds a part is in the air
+  EARLY = 0.2, // a part that has to wait anyway sets out this share of that time earlier, from further away: a high window sees more of its way
   SPAN = 0.62, // seconds from the first part of a step to the last
   NEAR = 0.0572, // this much of its way is left when it stops before its place, to be pressed in
   HIP = 3.35,
@@ -185,27 +186,29 @@ export default function robot() {
     paint,
     views: {
       main: { az: -0.44, el: 0.17, span: [12.2, 13.2], at: [0.1, 6.2, 0] },
-      s1: { az: -0.62, el: 0.24, span: [8.2, 6.4], at: [0, 2.3, 0] },
-      s2: { az: -0.36, el: 0.2, span: [9.4, 9.2], at: [0, 4, 0] },
-      s3: { az: -0.3, el: 0.18, span: [10.4, 10.2], at: [0, 4.7, 0] },
-      s4: { az: -0.4, el: 0.17, span: [12.2, 11], at: [0, 5, 0] },
+      s1: { az: -0.62, el: 0.24, span: [9.6, 8], at: [0.9, 1.7, 0] },
+      s2: { az: -0.36, el: 0.2, span: [10.4, 10.4], at: [0.6, 3.4, 0] },
+      s3: { az: -0.3, el: 0.18, span: [11.2, 11.2], at: [0.5, 4.3, 0] },
+      s4: { az: -0.4, el: 0.17, span: [12.4, 12], at: [0.3, 4.7, 0] },
     },
   });
 
   /* every part belongs to a step, and to the legs, which stand still, or to the body, which sways.
-     from: where it comes from; push: the last bit, along its pins or its axle; after: what it sits on */
+     from: where it comes from, outside the window. Not straight from the front or the back: there it would hardly move, and pop up;
+     push: the last bit, along its pins or its axle; after: what it sits on */
   const parts = [];
   const put = (o, step, { from = [0, 6, 0], at = 0, pos = [0, 0, 0], body = step > 1, push, after } = {}) => {
     const g = new T.Group(),
       part = {
         g,
-        from,
+        from: [...from],
+        side: Math.abs(from[0]) > Math.abs(from[1]) ? from[0] : 0, // it comes from the left or the right
         step,
         at,
         body,
         push: push || from.map(v => v * NEAR),
         after: after?.userData.part,
-        q: 0,
+        q: -EARLY,
         on: false,
         f: 1,
       };
@@ -242,13 +245,10 @@ export default function robot() {
       [s * 1.62, HIP - 4.26 * p, REAR],
       { face: 'x', a: H },
     );
-    put(f.build(), 1, { from: [s * 2, -5, 3], at: 0 });
-    put(new Kit().motor([0, 0, 0], { face: 'x', a: H, tail: false }).build(), 1, { from: [0, 8, 0], at: 0.3, pos: [x, HIP, 0] });
-    return put(new Kit().hub(S.a, [0, 0, 0], { face: '-x' }).hub(S.a, [0, 0, 0], { face: 'x' }).build(), 1, {
-      from: [0, 8, 0],
-      at: 0.3,
-      pos: [x, HIP, 0],
-    });
+    put(f.build(), 1, { from: [s * 3, -8, 4.5], push: [s * 0.11, -0.29, 0.17], at: 0 });
+    const way = { from: [0, 13, 0], push: [0, 0.46, 0], at: 0.3, pos: [x, HIP, 0] };
+    put(new Kit().motor([0, 0, 0], { face: 'x', a: H, tail: false }).build(), 1, way);
+    return put(new Kit().hub(S.a, [0, 0, 0], { face: '-x' }).hub(S.a, [0, 0, 0], { face: 'x' }).build(), 1, way);
   });
 
   /* ---------- 2: hips, and the controller ---------- */
@@ -267,14 +267,15 @@ export default function robot() {
     );
     h.beam(6, S.steel, [s * 1.77, HIP + 3 * p, 0], { face: 'x', a: H, full: [0, 1, 2] });
     h.beam(3, S.dark, [s * 1.75, HIP + 3 * p, p], { face: 'x', a: H, d: 0.5, pins: [0, 2] });
-    put(h.build(), 2, { from: [s * 8, 0, 0], at: 0 });
+    const way = { from: [s * 16, 0, 0], push: [s * 0.46, 0, 0], at: 0 };
+    put(h.build(), 2, way);
     return put(
       new Kit()
         .hub(S.a, [0, 0, 0], { face: s < 0 ? '-x' : 'x' })
         .axle(0.7, [s * 0.21, 0, 0], { face: 'x' })
         .build(),
       2,
-      { from: [s * 8, 0, 0], at: 0, pos: [s * LEG, HIP, REAR], body: false },
+      { ...way, pos: [s * LEG, HIP, REAR], body: false },
     );
   });
   /* one beam holds the hips together, the controller stands on the other */
@@ -284,7 +285,7 @@ export default function robot() {
       .beam(6, S.dark, [-2.5 * p, 4.74, 0], { face: 'y', d: 0.25, full: [0, 1, 2, 3, 4, 5] })
       .build(),
     2,
-    { from: [0, 0, -9], at: 0.2 },
+    { from: [0, 11, -5], push: [0, 0, -0.52], at: 0.2 },
   );
   const chest = new T.Group(),
     br = new Kit().brain(),
@@ -292,7 +293,7 @@ export default function robot() {
     lcd = screen(e[3], e[4], TEXT.off);
   lcd.position.set(e[0], e[1], e[2]);
   chest.add(br.build(), lcd);
-  put(chest, 2, { from: [0, 0, 10], at: 0.45, pos: [0, 6.32, 0.45] });
+  put(chest, 2, { from: [0, 11, 5], push: [0, 0, 0.57], at: 0.45, pos: [0, 6.32, 0.45] });
   /* from the controller to the motors in the legs. One end sways, the other stands still */
   const wires = both(s => {
     const cable = new Cable(
@@ -309,10 +310,10 @@ export default function robot() {
   });
 
   /* ---------- 3: shoulders and neck ---------- */
-  const behind = { from: [0, 0, -9], at: 0, after: belt };
+  const behind = { from: [0, 11, -5], push: [0, 0, -0.52], at: 0, after: belt };
   const caps = both(s => {
     const pos = [s * SHOULDER[0], SHOULDER[1], SHOULDER[2]],
-      way = { from: [s * 10, 0, 0], at: 0.1, pos };
+      way = { from: [s * 21, 0, 0], push: [s * 0.57, 0, 0], at: 0.1, pos };
     put(new Kit().motor([0, 0, 0], { a: s < 0 ? Math.PI : 0, tail: false }).build(), 3, way);
     return put(
       new Kit()
@@ -326,7 +327,10 @@ export default function robot() {
   });
   const spine = new Kit()
     .beam(8, S.white, [0, HIP + 2 * p, -1.97], { a: H, pins: [1, 5, 7] })
-    .beam(7, S.steel, [-3 * p, HIP + 7 * p, -1.47], { pins: [0, 6], full: [3] })
+    .beam(7, S.steel, [-3 * p, HIP + 7 * p, -1.47], { pins: [0], full: [3, 6] })
+    /* the motor on the right has its cover on the other side: the pin is longer there, and a ring fills the gap */
+    .pin([3 * p, HIP + 7 * p, -1.41], { d: 0.59 })
+    .add(P.cyl(0.21, 0.09, 18), S.dark, { at: [3 * p, HIP + 7 * p, -1.182], rot: [H, 0, 0] })
     .add(P.cyl(0.2, 1.03, 16), S.steel, { at: [0, HIP + 3 * p, -1.22], rot: [H, 0, 0] });
   small(spine, 1, 0.86, 0.5, [0, 7.6, -1.48], '-z', H, []); // the spine would cover its slots
   put(spine.build(), 3, behind);
@@ -384,7 +388,7 @@ export default function robot() {
     B.position.x = UPPER;
     A.add(up.build(), B);
     put(A, 4, {
-      from: [s * 9, 1, 2],
+      from: [s * 24, 2.7, 5.3],
       push: [0, 0, 0.5],
       at: s < 0 ? 0 : 0.5,
       pos: [s * SHOULDER[0], SHOULDER[1], SHOULDER[2] + 0.8],
@@ -480,7 +484,10 @@ export default function robot() {
     const from = goal;
     goal = clamp(Math.round(n), 1, STEPS);
     parts.forEach((q, i) => {
-      if (now) q.q = +(q.on = q.step <= goal);
+      if (now) {
+        q.on = q.step <= goal;
+        q.q = q.on ? 1 : -EARLY;
+      }
       const wait = q.step > from ? q.step - from - 1 : 0;
       /* what came last leaves first, or the wheel of the neck would fly through the head */
       born[i] =
@@ -522,7 +529,7 @@ export default function robot() {
   });
   rig.step(STEPS, true);
 
-  rig.update = ({ th, w, dt, ptr, still }) => {
+  rig.update = ({ th, w, dt, ptr, still, reach = 12 }) => {
     clock += dt;
     wave += dt;
     blink += dt;
@@ -532,15 +539,23 @@ export default function robot() {
       dy = HOP * Math.sin(sway),
       dz = HOP * Math.cos(sway);
     parts.forEach((q, i) => {
-      if (clock >= born[i] || still) q.on = q.step <= goal;
-      q.q = still ? +q.on : clamp(q.q + ((q.on ? 1 : -1.6) * dt) / TIME);
-      const k = Math.min(q.q, all >= 1 ? 1 : clamp((all - ((q.step - 1 + q.at) / STEPS) * 0.55) / 0.45)),
+      const comes = q.step <= goal,
+        away = q.q <= -EARLY,
+        due = (clock - born[i]) / TIME;
+      if (due > (comes && away ? -EARLY : 0) || still) q.on = comes;
+      /* a way from the side begins right outside the window, however wide that is. 1.2: in its first picture a part has a sixth of it behind it */
+      if (away && q.side) q.from[0] = Math.sign(q.side) * Math.max(Math.abs(q.side), 1.2 * (reach - 1.3));
+      if (still) q.q = q.on ? 1 : -EARLY;
+      else if (!away) q.q = clamp(q.q + ((q.on ? 1 : -1.6) * dt) / TIME, -EARLY);
+      else if (q.on) q.q = due;
+      const here = all >= 1 ? 1 : clamp((all - ((q.step - 1 + q.at) / STEPS) * 0.55) / 0.45),
+        k = Math.min(q.q, here),
         way = 1 - back(k);
       /* f: how much of its way is left. Never less than nothing, or it would go through what is there, and never less than for the part it sits on */
       const f = (q.f = Math.max(k < 0.63 ? Math.max(NEAR, way) : -way, q.after?.f || 0)),
         far = Math.max(0, f - NEAR),
         close = Math.min(1, f / NEAR);
-      q.g.visible = k > 0;
+      q.g.visible = q.q > -EARLY && here > 0;
       q.g.position.set(
         q.from[0] * far + q.push[0] * close,
         q.from[1] * far + q.push[1] * close + (q.body ? dy : 0),
@@ -551,12 +566,13 @@ export default function robot() {
     for (const h of cranks) h.rotation.x = -sway;
     for (const { s, cable, part } of wires) {
       const f = part.f,
+        high = 15.5 * Math.max(0, f - 0.24), // it comes down in front of him before it goes in
         wide = Math.min(1, 8 * f); // in the air it opens up, a cable has no sharp bends
       if (part.g.visible)
         cable.hang(
-          A.set(s * 0.62, 4.66 + dy - Math.min(0.5, 3.6 * f), 0.37 + dz + 7 * Math.max(0, f - NEAR)), // its plug goes in from below
+          A.set(s * 0.62, 4.66 + dy - Math.min(0.5, 3.6 * f) + high, 0.37 + dz + 7 * Math.max(0, f - NEAR)), // its plug goes in from below
           a.set(s * 0.1, 0.8 * wide - 1, 1),
-          B.set(s * LEG, 1.03 + f, 0.8 + 7 * f), // the other end from the front
+          B.set(s * LEG, 1.03 + f + high, 0.8 + 7 * f), // the other end from the front
           b.set(s * 0.39, 1.18 - wide, 1),
         );
     }
@@ -616,7 +632,7 @@ export default function robot() {
       .applyMatrix4(neck.matrix)
       .add(neck.userData.part.g.position);
     b.set(0.82, 0.1, -1).transformDirection(head.matrix).transformDirection(neck.matrix);
-    const loose = last.o.userData.part.f;
+    const loose = Math.min(1, last.o.userData.part.f);
     A.set(plug.x, plug.y + dy, plug.z + dz).lerp(a.set(B.x + 1.5, B.y - 1.5, B.z + 1.6), loose);
     a.set(-0.5, 1.2, 0.2).lerp(plugWay, 1 - loose);
     if ((last.o.parent.visible = neck.parent.visible)) last.hang(A, a, B, b);

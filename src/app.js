@@ -3,7 +3,7 @@ import { Stage } from './stage.js';
 import { Gate, GEARS } from './gate.js';
 import { Sound } from './sound.js';
 import { detail } from './parts.js';
-import { WHEELS, LINE, TIPS, CUES } from './data.js';
+import { LINE, TIPS, CUES } from './data.js';
 import glyphs from './shapes/glyphs.json';
 import icons from './shapes/icons.json';
 
@@ -42,32 +42,158 @@ let gl = (() => {
   }
 })();
 const title = document.title;
-if (!gl) $('#spec').hidden = true; // there is no other page to change to
+root.classList.remove('early'); // public/start.js has set the layout, from here on it is ours
 let gear = null,
   stage = null,
   gate = null;
+const minis = $$('article'), // the projects,
+  steps = $$('#steps>li>button'), // and the cards of the second gear
+  LAST = steps.length;
+let cur = 0,
+  card = 0; // which of them one is at
 
-/* ---------- things that work without any machine ---------- */
-$('#spec').onclick = () => {
-  const on = root.classList.toggle('sheet');
-  root.classList.toggle('drive', !on && gl);
-  $('#spec').setAttribute('aria-pressed', on);
-  $('#spec span').textContent = on ? 'Machine' : 'Blueprints';
-  $('#spec').title = on ? 'Back to the machine' : 'Everything on one plain page';
-  scrollTo(0, 0);
-  board.out(!on && gl);
+/* ---------- the blueprints ----------
+   A wave of blue takes the paint off the machine, and then the sheets lie over it, at the one with the same machine. On the way back the paint returns.
+   They have an address of their own, so the browser's way back leads out of them */
+const BLUE = '#1d4fb0',
+  PLAN = {
+    ground: BLUE,
+    white: BLUE,
+    a: BLUE,
+    b: BLUE,
+    c: BLUE,
+    dark: BLUE,
+    steel: BLUE,
+    d: BLUE,
+    black: BLUE,
+    lcd: BLUE,
+    ink: '#ffffff',
+  },
+  onSheet = () => root.classList.contains('sheet'),
+  sheetOf = g => (GEARS[g]?.n && g !== 'original' ? g : 'keven'), // the first sheet holds the first two pages
+  tint = c => ($('meta[name=theme-color]').content = c),
+  address = g => {
+    try {
+      history.replaceState(null, '', '#' + g);
+    } catch {
+      /* a page that may not change its address works without */
+    }
+  };
+/* which sheet is being read */
+const reading = () =>
+  sheetOf($$('main>section').findLast(s => s.offsetParent && s.getBoundingClientRect().top <= innerHeight * 0.45)?.id);
+function follow() {
+  if (!onSheet()) return;
+  const here = '#' + reading();
+  for (const a of $$('#sheets a')) a.hash === here ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+  trip.look();
+}
+/* a drawing is drawn when its sheet is first seen. The pen waits for the picture, but not for ever */
+const pen = new IntersectionObserver(
+  list => {
+    for (const { isIntersecting, target } of list) {
+      if (!isIntersecting) continue;
+      pen.unobserve(target);
+      const all = $$('img:not(.color)', target).filter(i => i.offsetParent);
+      Promise.race([Promise.all(all.map(i => i.decode().catch(() => {}))), wait(4000)]).then(() => target.classList.add('seen'));
+    }
+  },
+  { threshold: 0.12 },
+);
+let turning = 0;
+/* now: without the wave. to: the page of the machine one comes back to */
+async function sheets(on, now, to) {
+  if (!gl || root.classList.contains('leaving')) return;
+  const id = ++turning,
+    b = $('#spec');
+  $('span', b).textContent = on ? 'Machine' : 'Blueprints';
+  b.title = on ? 'Back to the machine' : 'Everything on five sheets';
   if (on) {
-    steps.forEach(b => b.setAttribute('aria-expanded', true)); // here all of them are open
-    tags();
     how.close();
+    if (!now && !still() && stage?.dress(PLAN, [0.2, -1], 0.75)) {
+      tags();
+      root.classList.add('leaving'); // for a moment there is only the machine, and then only its drawing
+      const end = performance.now() + 1100;
+      while (stage.wet && performance.now() < end) await wait(30);
+      root.classList.remove('leaving');
+      if (id !== turning) return;
+    }
     rear.away();
-  } else if (stage && gate) {
-    layout();
-    stage.view();
-    go(gear, true);
+    tags();
+  } else to ||= sheetOf(gear) === reading() ? gear || 'keven' : reading();
+  root.classList.toggle('sheet', on);
+  root.classList.toggle('drive', !on);
+  root.classList.toggle('pen', on && !now && !still());
+  board.out(!on);
+  stage?.rest(on);
+  tint(on ? BLUE : PAINTS[to]);
+  if (on) {
+    const first = sheetOf(gear) === 'keven';
+    if (first) scrollTo({ top: 0, behavior: 'instant' });
+    else $('#' + gear).scrollIntoView({ behavior: 'instant' });
+    for (const s of $$('main>section')) {
+      s.classList.remove('seen');
+      $$('.s img:not(.color), img.s', s).forEach(i => (i.loading = 'eager'));
+      pen.observe(s);
+    }
+    follow();
+    paints();
+  } else {
+    address(to);
+    if (stage && gate) {
+      lay(card);
+      layout();
+      stage.view();
+      if (!now && !still()) stage.wear(PLAN); // it comes back as a drawing, and gets its paint again
+      if (to !== gear) go(to);
+      else {
+        if (!now) stage.dress(null, [-0.2, 1]);
+        go(gear, true);
+      }
+    }
   }
   hush();
+}
+/* the painted robots wait for a pointer: they are only fetched where there is one */
+let painted = !matchMedia('(hover: hover)').matches;
+async function paints() {
+  if (painted) return;
+  painted = true;
+  await wait(1500);
+  for (const c of $$('.color')) {
+    await idle();
+    new Image().src = c.src;
+  }
+}
+$('#spec').onclick = () => {
+  if (onSheet()) return sheets(false);
+  try {
+    history.pushState(null, '', '#blueprints');
+  } catch {
+    /* then the way back is the button */
+  }
+  sheets(true);
 };
+/* from sheet to sheet: the address stays, and reading goes on at the heading */
+document.addEventListener('click', e => {
+  const a = e.target.closest('#sheets a, .stamp a');
+  if (!a || !onSheet() || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  const s = $(a.hash);
+  s.id === 'keven' ? scrollTo({ top: 0 }) : s.scrollIntoView();
+  $('h1, h2', s).focus({ preventScroll: true });
+});
+addEventListener('scroll', follow, { passive: true });
+addEventListener('resize', follow);
+/* without WebGL they are the whole site */
+function only() {
+  gl = false;
+  $('#spec').hidden = true;
+  root.classList.remove('drive');
+  root.classList.add('sheet');
+  tint(BLUE);
+  follow();
+}
 /* sound belongs to the machine: silence on the plain page and in a tab nobody looks at */
 const hush = () => sound.c?.[sound.on && !document.hidden && root.classList.contains('drive') ? 'resume' : 'suspend']();
 document.addEventListener('visibilitychange', hush);
@@ -101,7 +227,7 @@ function columns(list, R) {
     half = Math.ceil(all.length / 2),
     middle = R.x + R.w / 2,
     reach = 2.7 * stage.now.px,
-    blocks = [$('#gate'), $('#info')].map(e => e.getBoundingClientRect());
+    blocks = [$('#gate'), $('#info'), $('#apart')].map(e => e.getBoundingClientRect());
   for (const [side, group] of [
     [-1, all.slice(0, half)],
     [1, all.slice(half)],
@@ -195,13 +321,19 @@ function share(W, H) {
   const here = gear || $('main>section.on')?.id;
   if (here === 'facts') return H < 600 && W < 620 ? '70%' : '66%'; // the sign needs room, its page has few words
   if (W >= 620) return '51%';
+  if (here === 'projects') return 'calc(44% + 40px)'; // the bar with all the robots stands above them
   if (here !== 'keven') return '44%';
   /* on the first page all of them must be in sight and clear of the gear stick; the machine takes the rest */
   const p = $('#keven>p:not(.lead,.further)');
   return Math.round(Math.max(0.36 * H, Math.min(0.48 * H, H - p.offsetTop - p.offsetHeight - 92))) + 'px';
 }
+/* where the bar with the robots ends, also while it is still on its way down */
+const hung = () => $('#belt').offsetTop + $('#belt').offsetHeight;
+let narrow = false;
 function layout() {
-  if (!stage || root.classList.contains('sheet')) return;
+  if (!stage || onSheet()) return;
+  if (small() && !narrow) tuckLater(0); // the window has become a small one
+  narrow = small();
   const W = innerWidth,
     H = innerHeight,
     m = $('main');
@@ -214,8 +346,13 @@ function layout() {
       under = W < 1200 ? 190 : 150;
     r = { x: t + 6 + dx, y: 84 + dy, w: (W - t - 26) * k, h: (H - 84 - under) * k };
     if (gear === 'facts') r = between();
+    const over = gear === 'projects' ? hung() + 4 - r.y : 0;
+    if (over > 12) r = { ...r, y: r.y + over, h: r.h - over }; // the bar with the robots hangs lower in narrow windows
   } else if (low()) {
-    r = { x: 6, y: 64, w: W * 0.46 - 10, h: H - 74 };
+    r = { x: 6, y: 68, w: W * 0.46 - 10, h: H - 78 };
+    const over = gear === 'projects' && $('#belt').offsetLeft < 20 ? hung() + 4 - r.y : 0; // on small ones the bar has a line of its own
+    r.y += over;
+    r.h -= over;
     if (gear === 'facts' && r.w / 10.68 > r.h / 9.5) {
       const a = $('.logo').getBoundingClientRect().right + 8, // the aerial stays clear of the name, the hand of the words
         b = $('#facts h2').getBoundingClientRect().left - 7,
@@ -225,7 +362,12 @@ function layout() {
     }
   } else {
     const t = m.getBoundingClientRect().top;
-    r = { x: 10, y: 62, w: W - 20, h: t - 70 - (gear === 'contact' ? 0.045 * t : 0) }; // that machine has long feet
+    r = { x: 10, y: 68, w: W - 20, h: t - 76 - (gear === 'contact' ? 0.045 * t : 0) }; // that machine has long feet
+    if (gear === 'projects') {
+      const under = hung() + 6;
+      r.h -= under - r.y;
+      r.y = under;
+    }
   }
   /* room for the card above the machine */
   if (gear === 'keven' && how.box.classList.contains('short') && !how.box.hidden) {
@@ -234,6 +376,12 @@ function layout() {
     r.h -= tip;
   }
   stage.rect = r;
+  /* where the belt may be seen: everywhere but behind the words */
+  if (gear === 'projects') {
+    const q = m.getBoundingClientRect();
+    stage.room =
+      W >= 980 ? { x: q.right, y: 0, w: W - q.right, h: H } : low() ? { x: 0, y: 0, w: q.x, h: H } : { x: 0, y: 0, w: W, h: q.y };
+  }
   root.style.setProperty('--above', Math.round(Math.max(r.x, 200)) + 'px'); // where the card and its button stand on a wide screen
   stage.size();
   if (!small()) $('#gate').classList.remove('tucked');
@@ -260,7 +408,7 @@ const tuckLater = ms => {
       ms,
     );
 };
-let typed = 0; // when a key was last used to change gear: then the heading takes the focus
+let typed = -1e9; // when a key was last used to change gear: then the heading takes the focus
 async function go(next, quick) {
   if (!gl) return; // the plain page has taken over
   if (!Object.hasOwn(GEARS, next)) next = 'keven';
@@ -276,19 +424,21 @@ async function go(next, quick) {
   tags();
   how.tip();
   document.title = GEARS[next].n ? `${GEARS[next].n}, Keven Quevedo` : title;
-  root.classList.toggle('reverse', next === 'original');
   $$('main>section').forEach(s => {
     const on = s.id === next;
     s.classList.toggle('on', on);
     if (on) [...s.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 9)));
   });
+  root.dataset.gear = next;
   $('main').scrollTop = 0;
+  trip.look();
   if (performance.now() - typed < 2500) $(`#${next} :is(h1,h2)`)?.focus({ preventScroll: true });
-  typed = 0;
+  typed = -1e9;
   const near = [prev, next].every(g => g === 'keven' || g === 'facts'); // down the first page and back: the stick stays in neutral
   if (!near) $('#gate').classList.remove('tucked');
   if (!prev && small()) $('#gate').classList.add('tucked'); // on a phone it stays small until it is touched
   tuckLater(1700);
+  next === 'contact' ? $('#hello').setAttribute('aria-current', 'page') : $('#hello').removeAttribute('aria-current');
   $$('#gate a').forEach(a =>
     a.hash === '#' + (next === 'facts' ? 'keven' : next)
       ? a.setAttribute('aria-current', 'page')
@@ -309,7 +459,7 @@ async function go(next, quick) {
     if (!stage.rig) throw e; // nothing to drive: the plain page takes over
     console.error(e);
     if (gear === 'facts') board.out(false); // no robot, no sign: then the facts stand in the text
-    if (gear === 'experience') steps.forEach(b => b.parentElement.classList.add('open'));
+    if (gear === 'experience') $('#steps').classList.add('flat'); // no robot: then all the cards lie open
     return;
   }
   if (gear !== next) return;
@@ -323,7 +473,7 @@ async function go(next, quick) {
   if (gear !== next || !rig) return;
   if (prev === 'keven' && next === 'facts' && !still()) rest = performance.now() + 1900; // nobody shall pass the facts before they stand on the sign
   const c = rig.paint.ground;
-  $('meta[name=theme-color]').content = c;
+  if (!onSheet()) tint(c);
   setTimeout(() => root.style.setProperty('--ground', c), still() ? 0 : 400);
   enter[next]?.(rig);
 }
@@ -332,18 +482,32 @@ const jump = g => {
   else location.hash = g;
 };
 
-/* a click on my name, where it already stands: the paint of another page runs over this one and back again */
-const GROUNDS = ['#ffc62e', '#ffabc6', '#86e3bd', '#c5adff', '#d0f04a', '#ff5a36']; // of the other pages, in their order
+/* the paint of every page */
+const PAINTS = {
+  keven: '#79bfff',
+  facts: '#ff5a36',
+  projects: '#ffc62e',
+  experience: '#ffabc6',
+  skills: '#86e3bd',
+  contact: '#c5adff',
+  original: '#d0f04a',
+};
+/* a click on my name leads to the first page. Where one is already there, the paint of another page runs over it and back again,
+   and nothing else happens */
 let shade = 0;
 $('.logo').addEventListener('click', e => {
-  if (gear !== 'keven' || !driving()) return;
-  e.preventDefault();
-  if (!stage.again({ ground: GROUNDS[shade % GROUNDS.length] }, [1, -0.62])) return;
-  shade++;
-  sound.clunk();
-  navigator.vibrate?.(12);
-  root.classList.add('shifting');
-  setTimeout(() => root.classList.remove('shifting'), 230);
+  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (onSheet()) {
+    e.preventDefault();
+    if (gl) sheets(false, false, 'keven');
+    else scrollTo({ top: 0 });
+  } else if (driving()) {
+    e.preventDefault();
+    const others = Object.values(PAINTS).filter(c => c !== PAINTS.keven);
+    if (gear === 'facts') way = [-0.3, -1]; // that is the way up
+    if (gear !== 'keven') jump('keven');
+    else if (stage.wash({ ground: others[shade % others.length] }, [1, -0.62])) shade++;
+  }
 });
 
 /* ---------- neutral ---------- */
@@ -375,8 +539,7 @@ const how = {
     const id = (this.id = (this.id || 0) + 1);
     await stage.settled();
     await wait(650);
-    if (id !== this.id || this.seen || !this.box.hidden || gear !== 'keven' || !stage.on || root.classList.contains('sheet'))
-      return;
+    if (id !== this.id || this.seen || !this.box.hidden || gear !== 'keven' || !stage.on || onSheet()) return;
     this.open(false, rig);
   },
   open(own, rig) {
@@ -488,7 +651,7 @@ const how = {
   k.addEventListener('keyup', e => (e.key === ' ' || e.key === 'Enter') && press(false));
   k.oncontextmenu = e => e.preventDefault();
   $('#enough').onclick = () => how.close(true);
-  how.knob.onclick = () => (how.box.hidden || how.box.classList.contains('going') ? how.open(true) : how.close());
+  how.knob.onclick = () => (how.box.hidden || how.box.classList.contains('going') || !how.own ? how.open(true) : how.close());
 }
 
 /* ---------- further down the first page: the facts, on a sign that a robot holds ---------- */
@@ -504,7 +667,7 @@ const board = {
   out(on) {
     if (on) this.box.append(this.list);
     else {
-      this.home.insertBefore(this.list, $('.further', this.home));
+      this.home.insertBefore(this.list, $('.stamp', this.home));
       this.list.removeAttribute('style');
     }
   },
@@ -553,7 +716,7 @@ const board = {
 $('a', board.list).onpointerenter = () => gear === 'facts' && !still() && board.rig?.wave(); // yes, please write
 enter.facts = async rig => {
   board.rig = rig;
-  if (!root.classList.contains('sheet')) board.out(true);
+  if (!onSheet()) board.out(true);
   board.fit();
   const id = ++board.id;
   await stage.settled();
@@ -563,7 +726,7 @@ enter.facts = async rig => {
 
 /* ---------- scrolling: past the end of a page comes the next one, with the whole change of machine ---------- */
 const PAGES = ['keven', 'facts', 'projects', 'experience', 'skills', 'contact', 'original'],
-  driving = () => stage && gate && root.classList.contains('drive') && !root.classList.contains('sheet') && $('#leave').hidden,
+  driving = () => stage && gate && root.classList.contains('drive') && !root.classList.contains('leaving') && $('#leave').hidden,
   edge = dir => {
     const m = $('main'),
       few = PAGES.indexOf(gear) < 2 ? 64 : 0, // the first two pages: in a low window only their last button lies below the edge
@@ -578,28 +741,34 @@ let rest = 0, // no second turn before this moment
   soon = 0, // and none back before this one
   went = 0, // which way the last turn went
   way = null; // where the next wave runs to: up when you scroll down, otherwise the way the stick goes
+/* pages with more than one place to stop at: the robots on the belt, and the cards on the pile. at: where one is; n: how many there are */
+const STOPS = {
+  projects: { at: () => cur, n: () => minis.length, go: i => pick(i), set: i => (cur = i) },
+  experience: { at: () => card, n: () => LAST, go: i => deal(i), set: i => lay(i) },
+};
+const next = (d, s = STOPS[gear]) => (s && s.at() + d >= 0 && s.at() + d < s.n() ? s.at() + d : -1);
 /* says whether it has turned. Going back is possible sooner than going on; sure: a button was pressed that says so */
 function turn(dir, sure) {
   const now = performance.now();
   if (now < (sure || dir === -went ? soon : rest) || !driving()) return false;
-  if (gear === 'projects' && minis[cur + dir]) {
+  if (next(dir) >= 0) {
     rest = now + 620;
     soon = now + 400;
-    pick(cur + dir);
+    STOPS[gear].go(next(dir));
     $('main').scrollTop = 0;
     went = dir;
     return true;
   }
-  const next = PAGES[PAGES.indexOf(gear) + dir];
-  if (!next) return false;
+  const to = PAGES[PAGES.indexOf(gear) + dir];
+  if (!to) return false;
   rest = now + (still() ? 300 : 1150); // the wave gets to its end first
-  if (next === 'projects') cur = dir > 0 ? 0 : minis.length - 1;
+  STOPS[to]?.set(dir > 0 ? 0 : STOPS[to].n() - 1);
   way = [0.3 * dir, dir];
   try {
-    history.replaceState(null, '', '#' + next); // scrolling through should not fill the back button
-    go(next);
+    history.replaceState(null, '', '#' + to); // scrolling through should not fill the back button
+    go(to);
   } catch {
-    location.hash = next;
+    location.hash = to;
   }
   went = dir;
   soon = now + 400;
@@ -632,10 +801,9 @@ function scrolling() {
       clearTimeout(thaw);
       thaw = setTimeout(melt, 260);
     };
-  /* the machine feels the hand before it lets go: pulled at, it comes loose. Not where the next robot simply rolls in */
+  /* the machine feels the hand before it lets go: pulled at, it comes loose. Not where it stays, and only the next robot or part comes */
   const pull = (d, much) => {
-    stage.pull =
-      PAGES[PAGES.indexOf(gear) + d] && !(gear === 'projects' && minis[cur + d]) ? Math.max(0, Math.min(1, much)) * 0.3 : 0;
+    stage.pull = PAGES[PAGES.indexOf(gear) + d] && next(d) < 0 ? Math.max(0, Math.min(1, much)) * 0.3 : 0;
   };
   addEventListener(
     'wheel',
@@ -756,28 +924,90 @@ const cues = PAGES.slice(0, -1).map(g => {
   return b;
 });
 function say() {
-  const next = minis[cur + 1];
+  const names = { projects: minis[cur + 1]?.querySelector('h3'), experience: steps[card + 1]?.querySelector('b') };
   cues.forEach((b, i) => {
-    const g = PAGES[i];
-    b.lastChild.textContent = g === 'projects' && next ? 'Scroll on: ' + $('h3', next).textContent : CUES[g];
+    const name = names[PAGES[i]];
+    b.lastChild.textContent = name ? 'Scroll on: ' + name.textContent : CUES[PAGES[i]];
   });
+  trip.look();
 }
 
+/* ---------- how close the end is: a line at the top of the window ----------
+   Every page is a step on the way, and so is every robot and every card. A wheel rolls along and leaves the paints behind it that one has seen */
+const stops = g => STOPS[g]?.n() || 1,
+  ROAD = PAGES.slice(0, -1),
+  sum = list => list.reduce((s, g) => s + stops(g), 0);
+const trip = {
+  box: $('#way'),
+  word: $('#way span'),
+  now: 0,
+  goal: 0,
+  look() {
+    const plain = onSheet();
+    if (plain) {
+      this.goal = Math.min(1, scrollY / Math.max(1, root.scrollHeight - innerHeight - 70)); // the last bit is only margin
+    } else if (gear) {
+      const i = PAGES.indexOf(gear),
+        m = $('main'),
+        room = m.scrollHeight - m.clientHeight,
+        part = room > 40 && PAGES[i + 1] ? (0.8 * m.scrollTop) / room : 0; // a long text counts, but only the next page makes it whole
+      const from = sum(PAGES.slice(0, i));
+      this.goal = (from + (STOPS[gear]?.at() || 0) + part) / sum(ROAD);
+      this.box.style.setProperty('--from', (from / sum(ROAD)).toFixed(4)); // from here on it is this page, whose paint could not be seen on itself
+    }
+    this.box.classList.toggle('on', this.goal > 0.004);
+    if (still() || !stage || plain) this.draw((this.now = this.goal));
+  },
+  draw(k) {
+    this.box.style.setProperty('--k', k.toFixed(4));
+    this.box.classList.toggle('late', k > 0.9);
+    const say = Math.round(k * 100) + '%';
+    if (this.word.textContent !== say) this.word.textContent = say;
+  },
+  frame(dt) {
+    if (this.now === this.goal) return;
+    this.now += (this.goal - this.now) * (1 - Math.exp(-7 * dt));
+    if (Math.abs(this.now - this.goal) < 0.0004) this.now = this.goal;
+    this.draw(this.now);
+  },
+};
+/* the paints of the pages, each as long as its page */
+{
+  let x = 0;
+  const at = () => `calc(12px + (100% - 24px) * ${(x / sum(ROAD)).toFixed(4)})`,
+    bands = ROAD.map(g => {
+      const from = at();
+      x += stops(g);
+      return `${PAINTS[g]} ${from} ${at()}`;
+    });
+  $('#way i').style.background = `linear-gradient(90deg, ${bands})`;
+}
+/* on the sheets the number stands over words: there it only shows while somebody scrolls */
+let resting = 0;
+addEventListener(
+  'scroll',
+  () => {
+    if (!onSheet()) return;
+    trip.box.classList.add('moving');
+    clearTimeout(resting);
+    resting = setTimeout(() => trip.box.classList.remove('moving'), 900);
+  },
+  { passive: true },
+);
+lay(0);
+
 /* ---------- 1: the projects ---------- */
-const minis = $$('article'),
-  LABELS = {
-    emotion: { eye: 'CNN reads the face', ear: 'LSTM hears the voice', fusion: 'Late fusion', dial: '53% right' },
-    queens: { queen: 'One queen in every row', wheels: 'A wheel for each row', cabinet: 'Depth-first search' },
-    recorder: { pen: 'Charts with Chart.js', paper: 'Prices from Marketstack', dials: 'Sign-in with Firebase' },
-    scraper: { belt: 'Job ads come in', head: 'BeautifulSoup reads them', tray: 'Matches land here' },
-    camera: { iris: 'OpenCV sees a face', body: 'App in KivyMD', lock: 'Accounts in MySQL' },
-    car: { car: 'You steer', road: 'The track, in pygame', arm: 'Holds the car' },
-    tailor: { sheet: 'The CV', needle: 'Takes in what is too wide', scissors: 'Cut off what does not belong' },
-    archive: { files: 'Never leave the house', eye: 'Looks it up itself', plug: 'Plugged in nowhere' },
-    houses: { beach: 'Beach houses', nature: 'Nature houses', city: 'Apartments' },
-  };
-let cur = 0;
-say();
+const LABELS = {
+  emotion: { eye: 'CNN reads the face', ear: 'LSTM hears the voice', fusion: 'Late fusion', dial: '53% right' },
+  queens: { queen: 'One queen in every row', wheels: 'A wheel for each row', cabinet: 'Depth-first search' },
+  recorder: { pen: 'Charts with Chart.js', paper: 'Prices from Marketstack', dials: 'Sign-in with Firebase' },
+  scraper: { belt: 'Job ads come in', head: 'BeautifulSoup reads them', tray: 'Matches land here' },
+  camera: { iris: 'OpenCV sees a face', body: 'App in KivyMD', lock: 'Accounts in MySQL' },
+  car: { car: 'You steer', road: 'The track, in pygame', arm: 'Holds the car' },
+  tailor: { sheet: 'The CV', needle: 'Fits it to the job', scissors: "Cuts what isn't true" },
+  archive: { files: 'Never leave the house', eye: 'Looks it up itself', plug: 'Plugged in nowhere' },
+  houses: { beach: 'Beach houses', nature: 'Nature houses', city: 'Apartments' },
+};
 $('#line').append(
   ...minis.map((m, i) => {
     const name = $('h3', m).textContent;
@@ -793,6 +1023,7 @@ async function pick(i) {
   straight();
   const was = cur;
   cur = (i + minis.length) % minis.length;
+  if (was !== cur) $('main').scrollTop = 0;
   if (solver.busy) solver.size(solver.n);
   solver.stop();
   minis.forEach((m, k) => m.classList.toggle('on', k === cur));
@@ -922,48 +1153,58 @@ $('#n').oninput = e => solver.size(+e.target.value);
 $('#dfs').onclick = () => solver.go('dfs');
 $('#hill').onclick = () => solver.go('hill');
 
-/* ---------- 2: experience ---------- */
-const steps = $$('#steps>li>button'),
-  LAST = steps.length;
-let build = 0;
-const step = (rig, n) => {
+/* ---------- 2: experience. Five cards on a pile, and with each of them the robot gets its next parts ---------- */
+function lay(n) {
+  card = n;
   steps.forEach((b, i) => {
-    const on = i === n - 1;
-    on ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
+    const on = i === n,
+      li = b.parentElement;
     b.setAttribute('aria-expanded', on);
-    b.parentElement.classList.toggle('open', on);
+    if (on) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
+    li.classList.toggle('open', on);
+    li.style.setProperty('--deep', Math.max(0, n - i)); // how many cards lie on it
   });
-  rig.step(n);
-  stage.view(n < LAST ? 's' + n : 'main');
-  sound.snap(n);
+  say();
+}
+const near = () => (card + 1 < LAST ? 's' + (card + 1) : 'main'); // the camera comes closer while there is little to see
+let hello = 0;
+async function deal(n) {
+  const was = card;
+  lay(n);
+  const rig = await stage.get('robot');
+  if (card !== n || gear !== 'experience') return;
+  rig.step(n + 1);
+  stage.view(near());
+  if (was !== n) sound.snap(n + 1);
+  greet(rig);
+}
+/* complete, it says hello */
+const greet = rig => {
+  clearTimeout(hello);
+  if (card === LAST - 1 && !still()) hello = setTimeout(() => gear === 'experience' && card === LAST - 1 && rig.wave(), 1500);
 };
-const show = n => steps[n - 1].parentElement.scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
 steps.forEach(
   (b, i) =>
-    (b.onclick = async () => {
+    (b.onclick = () => {
       if (!stage) return;
-      build++;
-      step(await stage.get('robot'), i + 1);
-      setTimeout(() => show(i + 1), 380);
+      deal(i);
+      if (small()) $('main').scrollTop = 0; // so that the head of the card is in sight
     }),
 );
-before.experience = async () => (await stage.get('robot')).step(still() ? LAST : 1, true);
-enter.experience = async rig => {
-  const id = ++build;
-  if (still()) return step(rig, LAST);
-  await stage.settled(0.92);
-  for (let n = 1; n <= LAST; n++) {
-    if (id !== build || gear !== 'experience') return;
-    step(rig, n);
-    await wait(n < LAST ? 1050 : 1500);
-  }
-  if (id === build) rig.wave();
+before.experience = async () => {
+  const rig = await stage.get('robot');
+  $('#steps').classList.remove('flat');
+  rig.step(card + 1, true);
 };
-leave.experience = () => {
-  build++;
+enter.experience = rig => {
+  stage.view(near());
+  greet(rig);
 };
+leave.experience = () => clearTimeout(hello);
 
 /* ---------- 3: skills ---------- */
+const WHEELS = $$('#list li').map(li => $$('b, span', li).map(e => e.textContent)); // name, and where it was used
 const wheelBtns = WHEELS.map(([name], i) =>
   el('button', { type: 'button', textContent: name, ariaPressed: 'false', onclick: () => pull(i) }),
 );
@@ -983,6 +1224,7 @@ async function pull(i) {
   $('#fitted').scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
 }
 enter.skills = rig => {
+  if (rig.pulled >= 0) stage.view('out'); // a wheel is still out
   rig.onStrike = () => gear === 'skills' && sound.bell();
   /* on a phone, whichever way it is held, the labels would lie on each other */
   if (innerWidth >= 560 && !low())
@@ -1101,7 +1343,7 @@ const rear = {
     this.rig = rig;
     const id = (this.id = (this.id || 0) + 1),
       f = this.frame,
-      gone = () => gear !== 'original' || id !== this.id || root.classList.contains('sheet');
+      gone = () => gear !== 'original' || id !== this.id || onSheet();
     if (!f.src) {
       f.onload = () => {
         try {
@@ -1299,12 +1541,13 @@ function hands() {
   c.addEventListener('pointercancel', up);
   c.addEventListener('lostpointercapture', up);
   addEventListener('keydown', e => {
+    if (e.key === 'Escape' && onSheet()) return sheets(false);
     if (
       e.metaKey ||
       e.ctrlKey ||
       e.altKey ||
       !root.classList.contains('drive') ||
-      root.classList.contains('sheet') ||
+      root.classList.contains('leaving') ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
     )
       return;
@@ -1398,10 +1641,10 @@ $('#skip').onclick = () => {
 let paper = false;
 addEventListener('beforeprint', () => {
   paper = root.classList.contains('drive');
-  if (paper) $('#spec').click();
+  if (paper) sheets(true, true);
 });
 addEventListener('afterprint', () => {
-  if (paper) $('#spec').click();
+  if (paper) sheets(false, true);
   paper = false;
 });
 
@@ -1421,14 +1664,16 @@ if (gl) {
     ),
     wait(2500),
   ]).catch(() => {});
-  root.classList.add('drive');
+  const linked = location.hash === '#blueprints'; // somebody was given the link to them
+  root.classList.add(linked ? 'sheet' : 'drive');
   board.box.hidden = true;
-  board.out(true);
+  if (linked) sheets(true, true);
+  else board.out(true);
   const wanted = () => {
     const g = location.hash.slice(1);
     return Object.hasOwn(GEARS, g) ? g : 'keven';
   };
-  $('#' + wanted()).classList.add('on'); // the words are there before the machine is
+  $('#' + (root.dataset.gear = wanted())).classList.add('on'); // the words are there before the machine is
   const start = async () => {
     stage = new Stage($('#machine'), { still, parts: { glyphs, icons } });
     if (/[?&]fixed/.test(location.search)) stage.fixed = true;
@@ -1436,12 +1681,14 @@ if (gl) {
     stage.beat = () => (sound.on ? (sound.music?.beat() ?? null) : null); // with the band playing the machines move to the beat
     stage.hooks.push(dt => {
       gate.frame(dt, stage.w);
+      trip.frame(dt);
       if (pins.length) pinned();
       board.place();
       how.frame();
       if (gear === 'original' && !rear.box.hidden && !rear.box.classList.contains('full')) rear.place();
       sound.drive(stage.w);
     });
+    stage.rest(onSheet());
     layout();
     hands();
     scrolling();
@@ -1451,12 +1698,23 @@ if (gl) {
       'scroll',
       e => {
         if (small() && e.target.scrollTop > 24) $('#gate').classList.add('tucked');
+        trip.look();
       },
       { passive: true },
     );
     $('#gate').addEventListener('focusin', e => e.target.matches(':focus-visible') && $('#gate').classList.remove('tucked'));
     window.site = { stage, gate, go, sound };
-    addEventListener('hashchange', () => go(location.hash.slice(1) || 'keven'));
+    addEventListener('hashchange', () => {
+      const g = location.hash.slice(1) || 'keven';
+      if (g === 'blueprints') onSheet() || sheets(true);
+      else if (onSheet())
+        sheets(false, false, Object.hasOwn(GEARS, g) ? g : 'keven'); // the browser's way back
+      else go(g);
+    });
+    /* the graphics card has given up. If it does not come back soon, the sheets take over */
+    let lost = 0;
+    $('#machine').addEventListener('webglcontextlost', () => (lost = setTimeout(() => sheets(true, true), 3000)));
+    $('#machine').addEventListener('webglcontextrestored', () => clearTimeout(lost));
     const here = go(wanted(), true);
     /* if nobody has touched the gear stick after a while, it gives a small shake, three times at most */
     let shakes = 0;
@@ -1471,17 +1729,16 @@ if (gl) {
       for (const r of ['herald', 'projects', 'robot', 'skills', 'keys', 'monitor', 'letters']) {
         await idle();
         await stage.get(r).catch(() => {});
+        if (r === 'robot') $$('.parts img').forEach(i => (i.loading = 'eager')); // so that no card comes without its picture
       }
     })();
   };
   /* if a file does not arrive, the plain page takes over */
   const plain = e => {
     console.error(e);
-    gl = false;
-    $('#spec').hidden = true;
-    stage?.r.setAnimationLoop(null);
-    root.classList.remove('drive');
+    stage?.rest(true);
     board.out(false);
+    only();
   };
   fonts.then(start).catch(plain);
-}
+} else only();

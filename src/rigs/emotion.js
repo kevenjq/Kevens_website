@@ -30,6 +30,7 @@ const ORDER = [3, 2, 4, 1, 0],
   LIFT = [0.45, 4.1],
   BACK = -0.7, // here the servos begin, behind the posts
   PIN = 0.065, // half as thick as an axle
+  ROLL = 0.225, // a roller at the back of a rack
   IDLE = 0.95; // the shaft when nobody holds the machine
 
 /* a flat bar with teeth along its right-hand edge, for a small wheel to the right of it. x: where the two roll on each other,
@@ -59,16 +60,17 @@ const servo = (k, x, y, z, way, o) =>
     .add(P.box(0.34, 0.16, 0.12), S.black, { at: [x, y + way * 0.8, z - 0.76], ...o })
     .add(P.cyl(0.2, 0.04, 14), S.steel, { at: [x, y, z + 0.02], rot: [H, 0, 0], ...o });
 
-/* cables with two ends that may go different ways. The first part of each, up to hold, follows its first end; from there on
-   every point follows both, by how near they are */
+/* cables with two ends that may go different ways. The first part of each, up to hold, goes with its first end and turns as the head
+   does; from there on every point follows both, by how near they are */
 function cables(paths, hold) {
   const k = new Kit(),
-    n = 40,
-    ends = paths.flatMap(() => [new T.Vector3(), new T.Vector3()]);
+    n = 120, // so finely each line is divided, or the cable would get kinks where it is pulled
+    ends = paths.flatMap(() => [new T.Vector3(), new T.Vector3()]),
+    spin = new T.Vector2(); // sine of the head's angle, and its cosine less 1
   paths.forEach((q, i) => k.add(P.tube(q, 0.062, 30, 7), S.black, { noEdges: true, id: 2 * i }));
   const o = k.build({ lift: true }),
     { position, aId } = o.fill.geometry.attributes,
-    lines = paths.map(q => new T.CatmullRomCurve3(q.map(a => new T.Vector3(...a))).getPoints(n)),
+    lines = paths.map(q => new T.CatmullRomCurve3(q.map(a => new T.Vector3(...a))).getSpacedPoints(n)),
     v = new T.Vector3();
   for (let i = 0; i < position.count; i++) {
     const j = aId.getX(i) / 2,
@@ -77,16 +79,18 @@ function cables(paths, hold) {
   }
   for (const { material: m } of [o.fill, o.hull]) {
     m.uniforms.uEnds = { value: ends };
+    m.uniforms.uSpin = { value: spin };
     m.vertexShader = m.vertexShader.replace(
       'void main',
       `
-uniform vec3 uEnds[${ends.length}];
+uniform vec3 uEnds[${ends.length}]; uniform vec2 uSpin;
+vec3 spun(vec3 q){ return vec3(uSpin.y*q.x+uSpin.x*q.z,0.,uSpin.y*q.z-uSpin.x*q.x); }
 #undef MOVED
-#define MOVED(q) ((q)+mix(uEnds[2*int(aId*.5)],uEnds[2*int(aId*.5)+1],aId-2.*floor(aId*.5)))
+#define MOVED(q) ((q)+mix(uEnds[2*int(aId*.5)]+spun(q),uEnds[2*int(aId*.5)+1],aId-2.*floor(aId*.5)))
 void main`,
     );
   }
-  return { o, ends };
+  return { o, ends, spin };
 }
 
 export default function emotion() {
@@ -116,8 +120,8 @@ export default function emotion() {
   rig.add(pinion, { from: [0, 7, 0], at: 0.12 });
   pinion.position.set(0, 1.62, NECK - 1);
 
-  /* ---------- the head: what belongs to it goes the same way when the machine is taken apart ---------- */
-  const away = (z, x = 0) => [x, 0.5, z - 0.4],
+  /* ---------- the head: when the machine is taken apart it goes straight up, or its axle would cut through the base ---------- */
+  const away = (z, x = 0) => [x, 0.6, z],
     turning = [],
     head = (o, how) => {
       turning.push(o);
@@ -157,18 +161,14 @@ export default function emotion() {
   servo(mask, -MOUTH[0], MOUTH[1], BACK, -1);
   servo(mask, ...JAW, BACK, 1);
   servo(mask, ...LIFT, BACK, -1);
-  /* a roller opposite each of the small wheels keeps the rack in place; and the plug of the eyes */
   mask
-    .axle(1.42, [-p, JAW[1], 0.05])
-    .bush([-p, JAW[1], 0.605], { half: true })
-    .axle(0.4, [-0.425, LIFT[1], -0.36])
-    .bush([-0.425, LIFT[1], -0.42], { half: true })
     .add(P.cyl(0.19, 0.46, 14), S.steel, { at: [-MOUTH[0], MOUTH[1], -0.42], rot: [H, 0, 0] }) // round the axle of the mouth
-    .add(P.box(0.3, 0.4, 0.2), S.black, { at: [-1.75, 3.9, -0.27] });
+    .add(P.box(0.3, 0.4, 0.2), S.black, { at: [-1.75, 3.9, -0.27] }); // the plug of the eyes
   const face = head(mask.build(), { from: [0, 8, 0], at: 0.25, out: away(0) });
 
-  /* what moves behind the mask: 0 the slide with the servos of the brows, 1 and 2 the wheels that drive the racks */
-  const works = new Swarm(3),
+  /* what moves behind the mask: 0 the slide with the servos of the brows, 1 and 2 the wheels that drive the racks,
+     3 and 4 a roller opposite each of these, which keeps the rack in place */
+  const works = new Swarm(5),
     k = new Kit();
   k.add(
     rack(
@@ -197,6 +197,15 @@ export default function emotion() {
       id: i + 1,
     });
   });
+  for (const [id, z, front, l] of [
+    [3, 0.605, 0.76, 1.42],
+    [4, -0.42, -0.16, 0.4],
+  ])
+    k.add(P.ring(ROLL, 0.1, 0.23, 18), S.steel, { at: [0, 0, z], rot: [H, 0, 0], crease: 40, id }).add(
+      P.axle(l, 0.128),
+      S.black,
+      { at: [0, 0, front - l / 2], id },
+    );
   const inside = new T.Group();
   inside.add(works.dress(k.build({ lift: true })));
   head(inside, { from: [0, 8, 0], at: 0.25, out: away(0) });
@@ -290,19 +299,27 @@ export default function emotion() {
   box.rotation.x = -0.2;
   rig.anchor('dial', box, [1.0, 0, 0.2]);
   rig.anchor('fusion', box, [-1.3, 0.6, 0]);
-  const PLUG = [3.55, 3.86, 0.05],
-    EYES = [-1.75, 3.74, -0.27],
-    wires = cables(
+  const wires = cables(
+    [
       [
-        [PLUG, [3.5, 2.8, 0.45], [2.9, 1.7, 1.2], [2.2, 1.25, 1.35], [1.6, 1.2, 1.22]],
-        [EYES, [-1.72, 3.1, -0.5], [-1.76, 2.4, -0.5], [-2.1, 1.7, 0.3], [-2.2, 1.25, 1.1], [-1.6, 1.2, 1.22]],
+        [3.55, 3.86, 0.05],
+        [3.5, 2.8, 0.45],
+        [2.9, 1.7, 1.2],
+        [2.2, 1.25, 1.35],
+        [1.6, 1.2, 1.22],
       ],
-      [0, 0.56], // the second one goes with the head until it is below the mask
-    ),
-    sockets = [
-      { at: PLUG, part: mic },
-      { at: EYES, part: face },
-    ];
+      [
+        [-1.75, 3.74, -0.27],
+        [-1.72, 3.1, -0.5],
+        [-1.76, 2.4, -0.5],
+        [-2.1, 1.7, 0.3],
+        [-2.2, 1.25, 1.1],
+        [-1.6, 1.2, 1.22],
+      ],
+    ],
+    [0, 0.56], // the second one goes with the head until it is below the mask
+  );
+  const plugged = [mic, face]; // what their first ends are plugged into
   rig.add(wires.o, { from: [0, 6, 0], at: 0.85 });
 
   /* ---------- running ---------- */
@@ -339,7 +356,8 @@ export default function emotion() {
   rig.feel(ORDER[0]);
   Object.assign(x, MOODS[now]);
   rig.update = ({ dt, w, ptr, still }) => {
-    if (!still && (clock += (Math.abs(w) / IDLE) * dt) > 2.7) rig.feel(ORDER[(turn + 1) % ORDER.length]);
+    const whole = clamp(1 - rig.o * 6); // taken apart it rests: nothing is connected any more
+    if (!still && (clock += (Math.abs(w) / IDLE) * dt * whole) > 2.7) rig.feel(ORDER[(turn + 1) % ORDER.length]);
     const m = MOODS[now],
       h = Math.min(dt, 0.03);
     for (const k in v) {
@@ -354,6 +372,8 @@ export default function emotion() {
     works.move[0].set(0, x.lift, 0, 0);
     works.move[1].set(JAW[0], JAW[1], 0, open / (4 * M));
     works.move[2].set(LIFT[0], LIFT[1], 0, -x.lift / (4 * M));
+    works.move[3].set(-p, JAW[1], 0, -open / ROLL);
+    works.move[4].set(-0.425, LIFT[1], 0, x.lift / ROLL);
     lower.position.y = -open;
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1;
@@ -362,23 +382,22 @@ export default function emotion() {
       cheeks[i].rotation.z = s * x.corner; // the left wheel is fitted half a tooth on, so that they mesh
     }
 
-    /* the head turns on its neck, and the cables give */
-    yaw = still ? 0 : damp(yaw, ptr.x * 0.22, 5, dt);
+    /* the head turns on its neck, and the cables give. Taken apart, its parts go the way it looks */
+    yaw = still ? 0 : damp(yaw, ptr.x * 0.22, 5, dt * whole);
     const sin = Math.sin(yaw),
       cos = Math.cos(yaw);
     for (const o of turning) {
+      const [a, , b] = o.parent.userData.out;
       o.rotation.y = yaw;
-      o.position.set(-NECK * sin, 0, NECK * (1 - cos));
+      o.position.set(rig.o * (a * (cos - 1) + b * sin) - NECK * sin, 0, rig.o * (b * (cos - 1) - a * sin) + NECK * (1 - cos));
     }
     pinion.rotation.y = P.mesh(H, yaw, 24, 8);
     const here = wires.o.parent.position;
-    for (let i = 0; i < 2; i++) {
-      const { at, part } = sockets[i],
-        z = at[2] - NECK;
-      wires.ends[2 * i].set(at[0] * (cos - 1) + z * sin, 0, z * (cos - 1) - at[0] * sin);
-      wires.ends[2 * i].add(part.parent.position).sub(here);
+    wires.spin.set(sin, cos - 1);
+    plugged.forEach((o, i) => {
+      wires.ends[2 * i].copy(o.position).add(o.parent.position).sub(here);
       wires.ends[2 * i + 1].copy(box.parent.position).sub(here);
-    }
+    });
   };
   return rig;
 }

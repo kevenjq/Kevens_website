@@ -34,8 +34,10 @@ const AXLE = { r: 0.23 }; // r is where the tape runs
 AXLE.y = TOP + 0.012 - AXLE.r;
 AXLE.x = MID[0] + Math.sqrt(D * D - (AXLE.y - MID[1]) ** 2);
 const BAR = { x: X0 - 0.067, y: TOP - 0.042, r: 0.054 }; // the bar at the left; queens who are not on the board yet wait above it
-const HOP = 0.34, // how far a glad queen shoots up
-  HIGH = 4.8; // and how far a board is lifted to change it for another
+const HOP = 0.34, // how far a glad queen shoots up,
+  AIR = 0.42, // how long that takes,
+  NEXT = 0.07, // and how much later the queen in the next row does it
+  HIGH = 4.8; // how far a board is lifted to change it for another
 /* what stands on the board before the page says anything: solutions whose queens hide each other least from the camera */
 const FIRST = {
   4: [2, 0, 3, 1],
@@ -116,13 +118,17 @@ export default function queens() {
 
   /* ---------- the motor, pinned to a post, and three wheels in front, from its hub up to the axle of the board ---------- */
   const MZ = (POST.z - 0.715) * K;
-  small(new Kit().motor([0, 0, 0], { a: Math.PI, tail: false }), { from: [-7, 0, 0], at: 0.3, out: [-0.9, 0, 0] }, [
-    ...DRIVE,
-    MZ,
-  ]);
-  const hub = small(new Kit().hub(S.a), { from: [0, 0, 9], at: 0.33, out: [0, 0, 0.28] }, [...DRIVE, MZ]);
+  small(
+    new Kit().motor([0, 0, 0], { a: Math.PI, tail: false, plug: false }),
+    { from: [-7, 0, 0], at: 0.3, out: [-0.9, 0, 0], stay: true },
+    [...DRIVE, MZ],
+  );
+  const hub = small(new Kit().hub(S.a), { from: [0, 0, 9], at: 0.33, out: [0, 0, 0.28], stay: true }, [...DRIVE, MZ]);
   /* a beam across the axles of the first two keeps them three holes apart */
-  small(new Kit().beam(4, S.dark, [0, 0, 0], { a: A2 }), { from: [0, 0, 9], at: 0.36, out: [0, 0, 0.6] }, [...MID, BEAM * K]);
+  small(new Kit().beam(4, S.dark, [0, 0, 0], { a: A2 }), { from: [0, 0, 9], at: 0.36, out: [0, 0, 0.6], stay: true }, [
+    ...MID,
+    BEAM * K,
+  ]);
   /* back: where the axle of the wheel ends */
   const gear = (slot, at, back, o) => {
     const l = GZ / K + 0.25 - back;
@@ -144,7 +150,7 @@ export default function queens() {
     men = holder({ from: [0, 7, 0], at: 0.8, out: [0, 1.4, 0] }),
     wheels = holder({ from: [0, 8, 0], at: 0.5, out: [0, 0.55, 0] }); // they lie in the loops of the tapes
   const ladies = new Flock(2 * MAX), // first the feet, then what shoots up from them
-    cogs = new Flock(MAX),
+    cogs = new Flock(2 * MAX), // first the wheels, then the sleeves they sit on
     lines = new Trace((MAX * (MAX - 1)) / 2 + MAX * RING, S.c, 5);
   board.add(lines.o);
   lines.o.position.y = TOP + 0.04;
@@ -168,9 +174,10 @@ export default function queens() {
     turn = 0, // the angle of the motor
     pairs = [],
     fresh = true, // the lines have to be drawn again
-    cheer = 9,
+    cheer = false, // the queens have to hop
     later = null, // a board of another size that has to be put on
     lift = 0;
+  const waves = [9, 9, 9]; // how long ago the last hops began in the first row: up to three run through the rows, one behind the other
   const xOf = c => (c < 0 ? BAR.x : X0 + (c + 0.5) * pitch),
     zOf = r => Z0 + (r + 0.5) * pitch;
   const empty = g => {
@@ -254,16 +261,34 @@ export default function queens() {
     }
     men.add(ladies.dress(q.build({ lift: true })));
 
-    /* wheels: a drum for the tape, a toothed rim beside it */
+    /* wheels: a drum for the tape, and a toothed rim on its neck. Each sits on a round sleeve that turns with the axle, and the collar
+       of the sleeve rubs against the drum: so it can take the wheel along, or slip */
     const w = new Body(),
       z = 12,
-      rim = P.gear(z, ((AXLE.r * 2) / z) * 1.06, pitch * 0.26, { bore: 0.07 });
+      bore = 0.115,
+      side = tw * 0.525,
+      rim = P.gear(z, ((AXLE.r * 2) / z) * 1.06, pitch * 0.26, { bore }),
+      round = l => P.lathe([...l, l[0]], 14),
+      drum = round([
+        [bore, -side],
+        [AXLE.r - 0.004, -side],
+        [AXLE.r - 0.004, side],
+        [0.15, side],
+        [0.15, pitch * 0.2],
+        [bore, pitch * 0.2],
+      ]),
+      sleeve = round([
+        [0.07, -side - 0.04],
+        [0.17, -side - 0.04],
+        [0.17, -side],
+        [bore - 0.004, -side],
+        [bore - 0.004, pitch * 0.44 - 0.01],
+        [0.07, pitch * 0.44 - 0.01],
+      ]);
     for (let r = 0; r < n; r++)
-      w.add(rim, r % 2 ? S.white : S.d, { at: [0, 0, zOf(r) + pitch * 0.31], id: r }).add(
-        P.cyl(AXLE.r - 0.004, tw * 1.05, 14),
-        S.dark,
-        { at: [0, 0, zOf(r)], rot: [H, 0, 0], id: r },
-      );
+      w.add(rim, r % 2 ? S.white : S.d, { at: [0, 0, zOf(r) + pitch * 0.31], id: r })
+        .add(drum, S.dark, { at: [0, 0, zOf(r)], rot: [H, 0, 0], id: r })
+        .add(sleeve, S.steel, { at: [0, 0, zOf(r)], rot: [H, 0, 0], id: MAX + r });
     const row = cogs.dress(w.build({ lift: true }));
     row.position.set(AXLE.x, AXLE.y, 0);
     wheels.add(row);
@@ -288,11 +313,16 @@ export default function queens() {
       .axle(long, [0, 0, long / 2 - back])
       .gear(24, S.steel, [0, 0, GZ / K], { d: 0.34 })
       .bush([0, 0, GZ / K + 0.28], { half: true, slot: S.dark })
-      .bush([0, 0, 1.61], { half: true })
-      .bush([0, 0, -1.61], { half: true }),
+      .bush([0, 0, 1.61], { half: true }),
     { from: [0, 0, 9], at: 0.62, out: [0, 0.55, 1.2] },
     [AXLE.x, AXLE.y, 0],
   );
+  /* the ring on its other end comes off to the back, or the axle could not be pulled out of the wheels */
+  const stop = small(new Kit().bush([0, 0, 0], { half: true }), { from: [0, 0, -9], at: 0.7, out: [0, 0.55, -0.2] }, [
+    AXLE.x,
+    AXLE.y,
+    -1.61 * K,
+  ]);
 
   /* ---------- what the page calls ---------- */
   rig.size = (count, cols) => {
@@ -304,7 +334,7 @@ export default function queens() {
       rig.place(first, 0.4);
       rig.clash([]);
     }
-    cheer = 9;
+    cheer = false;
   };
   /* one column for every row; -1: this queen waits at the edge */
   rig.place = (cols, seconds = 0.5) => {
@@ -327,7 +357,7 @@ export default function queens() {
   };
   rig.win = () => {
     if (later) later.glad = true;
-    else cheer = 0;
+    else cheer = true;
   };
 
   /* lines between two queens that attack each other, and a ring round the foot of each, so that neighbours show too */
@@ -353,13 +383,14 @@ export default function queens() {
       later = null;
       build(count, cols);
       pairs = list;
-      if (glad) cheer = 0;
+      waves.fill(9); // nobody sees the board just now
+      cheer = glad;
     }
     const up = HIGH * lift * lift;
     board.position.y = men.position.y = wheels.position.y = up;
-    axle.parent.position.y = AXLE.y + up;
+    axle.parent.position.y = stop.parent.position.y = AXLE.y + up;
 
-    /* the motor turns idly, or as far as the queens have to go */
+    /* the motor turns idly, or as far as the queens have to go. Taken apart, no wheel reaches the next one, and they all rest */
     let run = 0.7 * w * dt;
     if (t < 1) {
       t = Math.min(1, t + dt / len);
@@ -371,17 +402,29 @@ export default function queens() {
       gone = l - r;
       fresh = true;
     }
-    turn += run;
+    turn += run * clamp(1 - rig.o * 6);
     hub.rotation.z = drive.rotation.z = turn;
     mid.rotation.z = P.mesh(A2 + Math.PI, turn, 24, 24);
     axle.rotation.z = P.mesh(Math.atan2(AXLE.y + up - MID[1], AXLE.x - MID[0]), mid.rotation.z, 24, 24); // lifted off, it rolls out of the teeth
+    stop.rotation.z = axle.rotation.z;
 
-    cheer = still ? 9 : cheer + dt;
+    /* the next hops begin as soon as the first queen is down again, so that none is called back out of the air */
+    if (cheer && waves[0] >= AIR) {
+      waves.copyWithin(1, 0);
+      waves[0] = 0;
+      cheer = false;
+    }
+    for (let i = 0; i < waves.length; i++) waves[i] = still ? 9 : waves[i] + dt;
     for (let r = 0; r < n; r++) {
-      const h = clamp((cheer - r * 0.07) / 0.42);
+      let y = 0;
+      for (const since of waves) {
+        const h = clamp((since - r * NEXT) / AIR);
+        y += HOP * 4 * h * (1 - h);
+      }
       ladies.move[r].set(now[r], 0, 0, 0);
-      ladies.move[MAX + r].set(now[r], HOP * 4 * h * (1 - h), 0, 0);
+      ladies.move[MAX + r].set(now[r], y, 0, 0);
       cogs.move[r].set(0, 0, 0, (X0 - now[r]) / AXLE.r);
+      cogs.move[MAX + r].set(0, 0, 0, axle.rotation.z);
     }
     if (fresh) draw();
     fresh = false;

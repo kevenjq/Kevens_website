@@ -6,7 +6,7 @@ import { clamp, lerp, smooth, damp } from './rig.js';
 
 const IDLE = 0.95,
   RAYS = 30,
-  FIRST = 0.85; // seconds: the first of two waves
+  WASH = 1.15; // seconds: a wave that brings nothing but paint
 export class Stage {
   constructor(canvas, { still, parts }) {
     Object.assign(this, {
@@ -30,6 +30,7 @@ export class Stage {
       phase: 0,
       dip: 0,
       hooks: [],
+      waits: [], // who wants to know when a machine is together
     });
     this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.sc = new T.Scene();
@@ -90,6 +91,7 @@ export class Stage {
     if (this.old && this.old !== rig) this.old.root.visible = false; // a second shift while the last machine was still leaving
     this.old = old;
     this.part = old ? old.k : 1; // a machine that was not finished, or has come loose, leaves as far as it got
+    this.go = old ? 0.34 : 0.2; // the next one waits until it is gone, and is finished at the same moment as without it
     this.pull = this.loose = 0;
     this.rig = rig;
     this.shot = 'main';
@@ -97,6 +99,7 @@ export class Stage {
     this.dir = reverse ? -1 : 1;
     this.from = this.now && { ...this.now, at: [...this.now.at] };
     this.turn = { x: 0, v: 0 };
+    this.wet = null;
     this.s = first && !this.still() ? 0.22 : 0;
     paint(rig.paint, first || this.still());
     wave(way);
@@ -108,25 +111,37 @@ export class Stage {
     }
     return rig;
   }
-  /* the same machine once more: it comes apart while another paint runs over the page, and together while its own runs back */
-  again(other, [x, y]) {
-    if (this.still() || !this.rig || this.old || this.s < 1.2) return false;
-    this.s = this.pull = 0;
-    this.shot = 'main';
-    this.back = [-x, -y];
-    paint(other);
+  /* only paint: another colour runs over the page, and its own runs back over that one. The machine does not notice */
+  wash(other, [x, y]) {
+    if (this.still() || !this.rig || this.old || this.wet || this.s < 1.2) return false;
+    this.wet = { s: 0, long: WASH, back: [-x, -y] };
+    paint({ ...this.rig.paint, ...other });
     wave([x, y]);
     return true;
+  }
+  /* another set of paints that stays, until the machine gets its own back (null). long: how many seconds the wave takes */
+  dress(paints, way, long = WASH) {
+    if (this.still() || !this.rig || (paints && this.s < 0.6)) return false;
+    this.wet = { s: 0, long, back: null };
+    paint(paints || this.rig.paint);
+    wave(way);
+    return true;
+  }
+  /* the same without a wave, while nobody sees it */
+  wear(paints) {
+    paint(paints, true);
+  }
+  /* nobody looks: then nothing needs to be drawn */
+  rest(on) {
+    this.last = performance.now();
+    this.r.setAnimationLoop(on ? null : this.step);
   }
   hold(on) {
     this.held = on;
   }
   /* resolves when the machine on stage is together. at: earlier, for somebody who wants to go on at once */
   settled(at = 1.15) {
-    return new Promise(done => {
-      const look = () => (this.s > at ? done() : requestAnimationFrame(look));
-      look();
-    });
+    return new Promise(done => this.waits.push({ at, done }));
   }
   #tick() {
     const n = performance.now();
@@ -143,16 +158,19 @@ export class Stage {
       return;
     }
     this.s = Math.min(9, this.s + dt / (this.s < 1.25 ? this.stretch || 1 : 1));
-    if (this.back && this.s > FIRST) {
-      paint(rig.paint);
-      wave(this.back);
-      this.back = null;
-      this.s = 0.15; // the page is empty now, so no time is lost
+    const { wet } = this;
+    if (wet && (wet.s += dt) > wet.long) {
+      if (wet.back) {
+        paint(rig.paint);
+        wave(wet.back);
+        wet.back = null;
+        wet.s = 0;
+      } else this.wet = null;
     }
     /* the drive */
-    const { s, back } = this, // back: the first of two waves is under way
+    const { s } = this,
       clutch = s < 0.5,
-      kick = s > 0.45 && s < 1.5 && !back ? 3.4 * (1 - (s - 0.45) / 1.05) : 0;
+      kick = s > 0.45 && s < 1.5 ? 3.4 * (1 - (s - 0.45) / 1.05) : 0;
     this.rev = damp(this.rev, this.held ? 5.2 : 0, this.held ? 3 : 2, dt);
     const want = !this.on || still ? 0 : this.dir * (clutch ? 0.15 : IDLE + kick + this.rev);
     this.w = damp(this.w, want, clutch ? 9 : this.on ? 5 : 2.2, dt);
@@ -170,27 +188,45 @@ export class Stage {
     }
     this.loose = damp(this.loose, this.pull, this.pull ? 16 : 9, dt);
     if (this.loose < 0.002) this.loose = 0;
-    const k = still ? 1 : (back ? 1 - clamp((s - 0.06) / 0.6) : clamp((s - 0.2) / 1.0)) * (1 - this.loose);
+    const k = still ? 1 : clamp((s - this.go) / (1.2 - this.go)) * (1 - this.loose);
     rig.root.visible = k > 0;
     if (this.k !== k || rig !== this.kr) {
       rig.assemble(k);
       this.k = k;
       this.kr = rig;
     }
-    flow(this.t * 0.8, still ? 1 : smooth(clamp((s - 0.03) / (back ? FIRST - 0.05 : 1.1)))); // the wave takes its time, and its curves with it
+    flow(this.t * 0.8, still ? 1 : smooth(clamp(this.wet ? this.wet.s / this.wet.long : (s - 0.03) / 1.1))); // the wave takes its time, and its curves with it
     this.#listen(dt, still || s < 1);
     this.#run(rig, dt, still);
     this.#camera(dt, s);
     this.#flash(still ? 9 : s);
     for (const h of this.hooks) h(dt);
+    if (this.waits.length) this.waits = this.waits.filter(q => this.s <= q.at || q.done());
     const seen = this.old ? [rig, this.old] : [rig];
     for (const m of seen) this.#dance(m.root, m.groove ?? 1);
-    this.r.render(this.sc, this.cam);
+    this.#draw(seen.find(m => m.cut)?.root);
     for (const { root } of seen)
       if (!root.matrixAutoUpdate) {
         root.matrixAutoUpdate = true;
         root.updateMatrix();
       }
+  }
+  /* the belt would run on behind the words. There it is cut off, and only it: the paint under the words is the same as everywhere */
+  #draw(belt) {
+    const { r, sc, cam, room } = this;
+    if (!belt?.visible || !room) return r.render(sc, cam);
+    const rest = sc.children.filter(o => o !== belt && o.visible);
+    belt.visible = false;
+    r.render(sc, cam);
+    belt.visible = true;
+    for (const o of rest) o.visible = false;
+    r.autoClear = false;
+    r.setScissorTest(true);
+    r.setScissor(room.x, this.H - room.y - room.h, room.w, room.h);
+    r.render(sc, cam);
+    r.setScissorTest(false);
+    r.autoClear = true;
+    for (const o of rest) o.visible = true;
   }
   /* beat: a function somebody else gives, it says where in the music we are */
   #listen(dt, busy) {

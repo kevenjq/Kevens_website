@@ -1,0 +1,974 @@
+/* The plain page is a set of blueprints: five sheets, one subject on each, and each about as high as the window.
+   It is also what one gets without JavaScript, and on paper. The drawings are the real machines, seen without their paint. */
+html:not(.drive) {
+  --ground: #1d4fb0 !important;
+  --ink: #fff;
+  --white: #1d4fb0;
+  --grab: #fff; /* the ring around what has the focus */
+  --line: 2px;
+  --fine: rgb(255 255 255 / 0.4);
+  --text: 16px;
+  --rail: 0px;
+  height: auto;
+  scroll-behavior: smooth;
+  scroll-padding-top: 16px;
+  background:
+    linear-gradient(rgb(255 255 255 / 0.11) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.11) 1px, transparent 1px) 0 0 / 120px 120px,
+    linear-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 1px, transparent 1px) 0 0 / 24px 24px,
+    var(--ground);
+
+  & main {
+    max-width: 1500px;
+    padding: 0 var(--gut) 90px;
+  }
+  & main > section {
+    position: relative;
+    display: grid;
+    align-content: start;
+    margin: 0 0 30px;
+    padding: 42px 20px 0 36px;
+    border: var(--line) solid var(--ink);
+    background: rgb(20 62 150 / 0.36);
+  }
+  /* numbers and letters along the edge, as on every technical drawing */
+  & main > section::before,
+  & main > section::after {
+    position: absolute;
+    font:
+      600 10.5px/19px 'Instrument Sans',
+      system-ui,
+      sans-serif;
+    text-align: justify;
+    text-align-last: justify;
+    opacity: 0.75;
+  }
+  & main > section::before {
+    content: '1 2 3 4 5 6 7 8' / '';
+    inset: 0 0 auto 19px;
+    padding: 0 5%;
+    border-bottom: 1px solid var(--ink);
+  }
+  & main > section::after {
+    content: 'A B C D E F' / '';
+    inset: 0 auto 0 0;
+    width: 20px;
+    padding: 46px 0 26px;
+    writing-mode: vertical-rl;
+    text-orientation: upright;
+    border-right: 1px solid var(--ink);
+  }
+  & h2 {
+    font-size: clamp(26px, 2.7vw, 38px);
+    margin-bottom: 0.55em;
+  }
+  & h3 {
+    font-size: 17.5px;
+    margin: 0 0 0.2em;
+  }
+  & p,
+  & ul,
+  & ol {
+    margin-bottom: 0.6em;
+  }
+  & .meta {
+    font-size: 13.5px;
+    margin-bottom: 0.45em;
+  }
+  & .note {
+    font-size: 14px;
+  }
+
+  /* ---------- a drawing ---------- */
+  & .fig {
+    position: relative;
+    margin: 0;
+  }
+  & .fig img,
+  & .plan {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* numbers on the parts, and the same numbers in the list beside it */
+  & .fig i,
+  & .list li::before,
+  & .reach li::before,
+  & .steps > li::before {
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    border: var(--line) solid var(--ink);
+    background: var(--ink);
+    color: var(--ground);
+    font:
+      800 13px/1 Anybody,
+      'Arial Black',
+      sans-serif;
+  }
+  & .fig i {
+    position: absolute;
+    translate: -50% -50%;
+    box-shadow: 0 0 0 3px var(--ground);
+  }
+
+  /* ---------- the block in the corner of every sheet: whose it is, what it shows, and where to go on ---------- */
+  & .stamp {
+    align-self: end;
+    justify-self: end;
+    margin: 26px -20px 0 0;
+    display: grid;
+    grid-template-columns: auto auto auto;
+    border: solid var(--ink);
+    border-width: var(--line) 0 0 var(--line);
+    background: var(--ground);
+    font-size: 13.5px;
+    line-height: 1.3;
+  }
+  & .stamp > * {
+    display: grid;
+    align-content: center;
+    padding: 9px 16px;
+  }
+  & .stamp > * + * {
+    border-left: 1px solid var(--ink);
+  }
+  & .stamp b {
+    font:
+      900 30px/1 Anybody,
+      'Arial Black',
+      sans-serif;
+  }
+  & .stamp a {
+    font-weight: 600;
+    text-underline-offset: 0.25em;
+  }
+
+  /* ---------- A: two halves of one sheet ---------- */
+  & #keven {
+    margin-bottom: 0;
+    border-bottom: 0;
+  }
+  & #facts {
+    border-top: 0;
+    padding-top: 22px;
+  }
+  & #facts::before {
+    display: none;
+  }
+  & #facts::after {
+    content: 'G H I J K L' / '';
+  }
+  & h1 {
+    font-size: clamp(34px, 4.3vw, 62px);
+    margin: 0 0 0.18em;
+  }
+  & .lead {
+    font-size: 1.3em;
+    margin-bottom: 0.5em;
+  }
+  & #keven .fig {
+    margin-top: 14px;
+  }
+  & .plate {
+    margin: 0;
+    padding: 0;
+    border-width: var(--line) 0;
+    border-radius: 0;
+    background: none;
+    font-size: 17px;
+  }
+  & .plate div {
+    padding: 13px 4px;
+  }
+  & .plate div + div {
+    border-top: 1px solid var(--fine);
+  }
+  /* room for a finger */
+  & :is(.plate a, #projects .links a) {
+    position: relative;
+  }
+  & :is(.plate a, #projects .links a)::after {
+    content: '';
+    position: absolute;
+    inset: -10px -8px;
+  }
+
+  /* ---------- B: nine projects at one glance ---------- */
+  & #projects article {
+    display: grid;
+    grid-template-columns: 31% 1fr;
+    grid-template-rows: repeat(5, auto) 1fr;
+    column-gap: 14px;
+    padding: 14px 14px 14px 10px;
+    border: solid var(--fine);
+    border-width: 1px 0 0;
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+  & #projects .fig {
+    grid-row: 1 / -1;
+    align-self: center;
+  }
+  & #projects article > :not(.fig) {
+    grid-column: 2;
+  }
+  & .made {
+    display: block;
+    font-size: 13px;
+    line-height: 1.45;
+    margin-bottom: 0.4em;
+  }
+  & .made li {
+    display: inline;
+    border: 0;
+    padding: 0;
+  }
+  & .made li + li::before {
+    content: ' · ';
+  }
+  & #projects .links {
+    margin: 0;
+  }
+  & .color {
+    display: none !important;
+    position: absolute;
+    inset: 0;
+  }
+  /* point at a robot, and it gets its paint */
+  @media (hover: hover) {
+    & article:is(:hover, :focus-within) .color {
+      display: block !important;
+      animation: fill 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+
+  /* ---------- C: the robot grows along a line, step by step ---------- */
+  & .steps {
+    display: grid;
+    gap: 18px;
+    margin: 0;
+  }
+  & .steps > li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 74px 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 13px;
+    align-content: start;
+    font-size: 14.8px;
+    line-height: 1.42;
+  }
+  & .steps > li > :not(.plan) {
+    grid-column: 2;
+  }
+  & .steps .plan {
+    grid-area: 1 / 1 / span 3;
+    align-self: start;
+    margin-top: 30px;
+  }
+  & .steps > li::before {
+    content: counter(s);
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
+  & .steps ul {
+    padding-left: 1.1em;
+  }
+
+  /* ---------- D: a train of gears with its list of parts ---------- */
+  & .list {
+    list-style: none;
+    padding: 0;
+    counter-reset: n;
+    margin: 0 0 1em;
+  }
+  & .list li {
+    counter-increment: n;
+    display: grid;
+    grid-template-columns: 25px 1fr;
+    column-gap: 12px;
+    padding: 7px 0;
+    border-top: 1px solid var(--fine);
+    font-size: 14.8px;
+    line-height: 1.38;
+  }
+  & .list li::before {
+    content: counter(n);
+    grid-row: 1 / span 2;
+    margin-top: 1px;
+  }
+  & .list b {
+    font:
+      800 15.5px/1.25 Anybody,
+      'Arial Black',
+      sans-serif;
+  }
+  & .group {
+    font-size: 14.8px;
+    line-height: 1.42;
+    padding-top: 12px;
+    border-top: var(--line) solid var(--ink);
+    margin-bottom: 10px;
+  }
+  & .certs li {
+    border-top: 0;
+    padding: 0.14em 0;
+  }
+  & .certs span {
+    opacity: 0.85;
+    font-weight: 500;
+  }
+  /* how well a language is spoken: seven marks from the first words to a mother tongue */
+  & .scale {
+    list-style: none;
+    padding: 0;
+  }
+  & .scale li {
+    display: grid;
+    grid-template-columns: 6em 4em 1fr;
+    align-items: center;
+    padding: 3px 0;
+  }
+  & .scale i {
+    height: 12px;
+    border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(90deg, transparent calc(100% - 1.5px), var(--ground) 0) 0 / calc(100% / 7) 100%,
+      linear-gradient(var(--ink), var(--ink)) no-repeat 0 / calc(100% / 7 * var(--n)) 100%;
+  }
+
+  /* ---------- E: four keys ---------- */
+  & .reach {
+    counter-reset: n;
+    margin: 0 0 1em;
+    font-size: clamp(17px, 1.7vw, 22px);
+  }
+  & .reach li {
+    counter-increment: n;
+    flex-wrap: nowrap;
+    padding: 0.62em 0;
+    border-top: 1px solid var(--fine);
+  }
+  & .reach li::before {
+    content: counter(n);
+    flex: none;
+  }
+
+  /* ---------- the index of the sheets, and the way back to the machine ---------- */
+  & #sheets {
+    position: fixed;
+    z-index: 6;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 0 6px env(safe-area-inset-bottom);
+    background: var(--ground);
+    border-top: var(--line) solid var(--ink);
+  }
+  & #sheets a {
+    flex: 1;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 6px 0 7px;
+    font:
+      600 12px/1.15 'Instrument Sans',
+      system-ui,
+      sans-serif;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  & #sheets b {
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 27px;
+    border: var(--line) solid var(--ink);
+    border-radius: 50%;
+    background: var(--ground);
+    font:
+      800 14px/1 Anybody,
+      'Arial Black',
+      sans-serif;
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  & #sheets a:hover {
+    background: none;
+    color: inherit;
+    box-shadow: none;
+  }
+  & #sheets a:is(:hover, [aria-current]) b {
+    background: var(--ink);
+    color: var(--ground);
+  }
+  & #hello {
+    display: none;
+  }
+  /* the drawings on the buttons lose their paint as well */
+  & .tools :is(path, rect, circle) {
+    fill: var(--ground);
+  }
+  & .tools .i-l {
+    fill: none;
+  }
+  & .tools .dot {
+    fill: var(--ink);
+  }
+  & .tools .i-p,
+  & .page {
+    display: none;
+  }
+  & .wheel {
+    display: block;
+  }
+  & #spec:hover .wheel {
+    animation: turn 2.4s linear infinite;
+  }
+  & #spec span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  & #way {
+    height: 6px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--ink);
+  }
+  & #way i {
+    background: var(--ink) !important;
+  }
+  & #way i::before {
+    display: none;
+  }
+  & #way svg {
+    fill: var(--ground);
+  }
+  & #way span {
+    padding: 1px 4px;
+    margin-top: -1px;
+    background: var(--ground);
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  & #way.moving span {
+    opacity: 1;
+    transition: none;
+  }
+}
+@keyframes fill {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* a drawing appears as if a pen ran over the sheet. On paper it is finished */
+@media screen {
+  .pen main > section:not(.seen) :is(.fig img:not(.color), .plan) {
+    clip-path: inset(0 100% 0 0);
+  }
+  .pen main > section:not(.seen) .fig i {
+    scale: 0;
+  }
+  .pen main > section.seen :is(.fig img:not(.color), .plan) {
+    animation: plot 1s cubic-bezier(0.45, 0.05, 0.4, 1) backwards;
+  }
+  .pen main > section.seen .fig i {
+    animation: balloon 0.4s 0.75s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  }
+  .pen main > section.seen :is(article, .steps > li):nth-of-type(3n + 2) :is(img, .plan) {
+    animation-delay: 0.12s;
+  }
+  .pen main > section.seen :is(article, .steps > li):nth-of-type(3n) :is(img, .plan) {
+    animation-delay: 0.24s;
+  }
+}
+@keyframes plot {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes balloon {
+  from {
+    scale: 0;
+  }
+}
+
+@media (max-width: 979px) {
+  html.sheet {
+    & #sheets {
+      padding-right: 68px;
+    }
+    & #spec:not([hidden]) {
+      position: fixed;
+      z-index: 7;
+      right: 3px;
+      bottom: env(safe-area-inset-bottom);
+      width: 64px;
+      height: 57px;
+      align-content: center;
+      gap: 1px;
+      padding: 0;
+      font-size: 12px;
+    }
+    & #spec svg {
+      width: 30px;
+      height: 30px;
+    }
+  }
+}
+@media (max-width: 349px) {
+  html:not(.drive) {
+    & .plate {
+      font-size: 14.5px;
+    }
+    & .plate div {
+      grid-template-columns: 4.6em 1fr;
+      gap: 8px;
+    }
+    & #sheets a {
+      flex: auto;
+      font-size: 11.5px;
+    }
+  }
+}
+/* a phone lying on its side: a drawing is never higher than the window */
+@media (max-width: 979px) and (max-height: 560px) {
+  html:not(.drive) main > section > .fig {
+    width: min(100%, 100svh);
+    margin-inline: auto;
+  }
+}
+@media (min-width: 620px) and (max-width: 979px) {
+  html:not(.drive) {
+    & #projects {
+      grid-template-columns: 1fr 1fr;
+      column-gap: 18px;
+    }
+    & #projects > :is(h2, .stamp) {
+      grid-column: 1 / -1;
+    }
+    & .list {
+      columns: 2;
+      column-gap: 24px;
+    }
+    & .list li {
+      break-inside: avoid;
+    }
+  }
+}
+
+/* wide: the name, the index and the way back stand in a column beside the sheets */
+@media (min-width: 980px) {
+  html:not(.drive) {
+    --rail: 172px;
+    & main {
+      margin: 0 auto;
+      padding: 20px var(--gut) 20px calc(var(--rail) + 8px);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    & main > section {
+      grid-column: 1 / -1;
+      min-height: calc(100svh - 40px);
+      padding: 42px 26px 0 46px;
+      column-gap: 34px;
+    }
+    & main > section::before {
+      inset: 0 0 auto 25px;
+    }
+    & main > section::after {
+      width: 26px;
+      line-height: 26px;
+      padding: 60px 0 40px;
+    }
+    & .stamp {
+      grid-column: 1 / -1;
+      margin-right: -26px;
+    }
+    & .top {
+      position: fixed;
+      z-index: 6;
+      inset: 0 auto 0 0;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 26px 0 26px var(--gut);
+      pointer-events: none;
+    }
+    & .top > * {
+      pointer-events: auto;
+    }
+    & #sheets {
+      inset: 50% auto auto var(--gut);
+      translate: 0 -50%;
+      display: grid;
+      gap: 9px;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    /* the balloons hang on one line */
+    & #sheets::before {
+      content: '';
+      position: absolute;
+      left: 16px;
+      top: 20px;
+      bottom: 20px;
+      border-left: 1px solid var(--ink);
+    }
+    & #sheets a {
+      position: relative;
+      grid-template-columns: 34px auto;
+      justify-content: start;
+      align-items: center;
+      gap: 10px;
+      padding: 3px 0;
+      font-size: 14.5px;
+    }
+    & #sheets b {
+      width: 34px;
+      height: 34px;
+      font-size: 16px;
+    }
+
+    & #keven {
+      grid-column: 1;
+      margin-bottom: 30px;
+      border-bottom: var(--line) solid var(--ink);
+      border-right: 0;
+      grid-template-rows: auto auto auto 1fr;
+    }
+    & #keven .fig {
+      align-self: center;
+    }
+    & #facts {
+      grid-column: 2;
+      border-top: var(--line) solid var(--ink);
+      border-left: 0;
+      padding: 42px 26px 0 6px;
+      align-content: stretch;
+      grid-template-rows: auto auto 1fr;
+    }
+    & #facts::before {
+      display: block;
+      content: '9 10 11 12 13 14 15 16' / '';
+      inset: 0 0 auto;
+    }
+    & #facts::after {
+      display: none;
+    }
+    & .plate {
+      align-self: center;
+      font-size: clamp(17px, 1.45vw, 21px);
+    }
+    & .plate div {
+      grid-template-columns: 5.4em 1fr;
+      padding: 1em 4px;
+    }
+
+    & #projects {
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: auto repeat(3, auto) 1fr;
+      gap: 0;
+    }
+    & #projects > :is(h2, .stamp) {
+      grid-column: 1 / -1;
+    }
+    & #projects article {
+      padding: 5px 12px 3px 11px;
+      border-width: 1px 0 0 1px;
+      font-size: clamp(13.4px, 0.96vw, 15px);
+      line-height: 1.34;
+    }
+    & #projects article:nth-of-type(3n + 1) {
+      border-left: 0;
+      padding-left: 0;
+    }
+    & #projects > .stamp {
+      margin-top: 0;
+      border-top-width: 1px;
+    }
+
+    & #experience {
+      grid-template-rows: auto 1fr auto;
+    }
+    & .steps {
+      --tall: min(31svh, 262px, 17vw); /* so that no robot takes the next one by the hand */
+      grid-template-columns: repeat(4, 1fr) 2.8fr;
+      gap: 0 20px;
+      align-content: center;
+    }
+    & .steps > li {
+      display: flex;
+      flex-direction: column;
+      font-size: clamp(13.8px, 0.98vw, 15.5px);
+      line-height: 1.38;
+    }
+    & .steps .plan {
+      align-self: flex-start;
+      width: auto;
+      height: var(--tall);
+      margin: 0;
+    }
+    & .steps > li:last-child .plan {
+      margin-left: 34px;
+    }
+    & .steps > li::before {
+      position: relative;
+      order: 1;
+      margin: 9px 0;
+      z-index: 1;
+    }
+    & .steps > li > :not(.plan) {
+      order: 2;
+    }
+    /* the line of time, from step to step */
+    & .steps > li:not(:last-child)::after {
+      content: '';
+      position: absolute;
+      left: 25px;
+      right: -20px;
+      top: calc(var(--tall) + 21px);
+      border-top: var(--line) solid var(--ink);
+    }
+
+    & #skills {
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: auto auto auto 1fr;
+      column-gap: 26px;
+    }
+    & #skills > h2 {
+      grid-column: 1 / -1;
+    }
+    & #skills > .fig {
+      grid-column: 1 / 4;
+      align-self: center;
+    }
+    & #skills > .list {
+      grid-column: 4 / -1;
+      margin-bottom: 22px;
+    }
+    & .list li {
+      grid-template-columns: 25px 8.7em 1fr;
+      align-items: center;
+      min-height: 44px;
+      padding: 4px 0;
+    }
+    & .list li::before {
+      grid-row: auto;
+      margin: 0;
+    }
+    & #skills > .group {
+      grid-column: span 2;
+    }
+
+    & #contact {
+      grid-template-columns: 1.1fr 1fr;
+      grid-template-rows: auto auto auto auto 1fr;
+    }
+    & #contact > :is(h2, .stamp) {
+      grid-column: 1 / -1;
+    }
+    & #contact > .fig {
+      grid-area: 2 / 1 / span 4;
+      align-self: center;
+    }
+    & #contact > :not(.fig, h2, .stamp) {
+      grid-column: 2;
+    }
+    & .reach {
+      align-self: end;
+      margin-top: 8vh;
+    }
+  }
+}
+/* laptops: all sheets in one window */
+@media (min-width: 980px) and (max-height: 800px) {
+  html:not(.drive) {
+    & main > section {
+      padding-top: 34px;
+    }
+    & #facts {
+      padding-top: 34px;
+    }
+    & h2 {
+      margin-bottom: 0.35em;
+    }
+    & .list li {
+      min-height: 38px;
+    }
+    & .stamp {
+      margin-top: 10px;
+    }
+    & .stamp > * {
+      padding-block: 6px;
+    }
+    & .group {
+      margin-bottom: 0;
+    }
+  }
+}
+/* large windows: the sheets grow with them */
+@media (min-width: 1800px) and (min-height: 930px) {
+  html:not(.drive) {
+    & main {
+      zoom: 1.18;
+    }
+    & main > section {
+      min-height: calc(100svh / 1.18 - 34px);
+    }
+  }
+}
+@media (min-width: 2400px) and (min-height: 1180px) {
+  html:not(.drive) {
+    & main {
+      zoom: 1.45;
+    }
+    & main > section {
+      min-height: calc(100svh / 1.45 - 28px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.drive) {
+    scroll-behavior: auto;
+  }
+}
+/* phones */
+@media (max-width: 619px) {
+  html:not(.drive) {
+    & .fig i {
+      width: 20px;
+      height: 20px;
+      font-size: 11px;
+      box-shadow: 0 0 0 2px var(--ground);
+    }
+    & main > section {
+      padding: 34px 14px 0 30px;
+    }
+    & .stamp {
+      margin-right: -14px;
+      grid-template-columns: auto 1fr;
+    }
+    & .stamp > * {
+      padding: 7px 11px;
+    }
+    & .stamp a {
+      grid-column: 1 / -1;
+      border: solid var(--ink);
+      border-width: 1px 0 0;
+      min-height: 44px;
+    }
+    & #projects {
+      grid-template-columns: 1fr;
+    }
+    & .strip {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 84%;
+      margin: 0 -14px 0 -10px;
+      padding: 0 14px 0 10px;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding: 0 10px;
+      scrollbar-width: none;
+      border-top: 1px solid var(--fine);
+      counter-reset: p;
+    }
+    & #projects .strip article {
+      counter-increment: p;
+      position: relative;
+      display: block;
+      scroll-snap-align: start;
+      padding: 12px 14px 12px 12px;
+      border-width: 0 1px 0 0;
+      font-size: 15.5px;
+      line-height: 1.42;
+    }
+    & #projects .strip article:last-child {
+      border: 0;
+    }
+    & .strip .fig {
+      width: 86%;
+      margin: 0 auto 10px;
+    }
+    /* which of the nine it is */
+    & .strip > article::before {
+      content: counter(p) ' / 9';
+      position: absolute;
+      right: 14px;
+      top: 10px;
+      font:
+        800 13px/1 Anybody,
+        'Arial Black',
+        sans-serif;
+    }
+    & .strip h3 {
+      font-size: 20px;
+    }
+  }
+}
+
+/* on paper: black lines on white, every sheet on a page of its own */
+@media print {
+  html:not(.drive) {
+    --ground: #fff !important;
+    --ink: #14110f;
+    --white: #fff;
+    background: none;
+    print-color-adjust: exact;
+    & .fig img:not(.color),
+    & .plan {
+      filter: invert(1);
+    }
+    & :is(.tools, #sheets, #way, .stamp a, .note) {
+      display: none;
+    }
+    & .top {
+      position: static;
+      padding: 0 0 8px;
+    }
+    & main {
+      display: block;
+      padding: 0;
+      zoom: 0.8;
+    }
+    & :is(#projects, #experience, #skills, #contact) {
+      break-before: page;
+    }
+    & main > section {
+      min-height: 0;
+      margin: 0 0 14px;
+      break-inside: avoid;
+      background: none;
+    }
+    & main > section > .fig {
+      width: 62%;
+      margin: 0 auto;
+    }
+    & #projects {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    & #projects article {
+      font-size: 13.5px;
+      break-inside: avoid;
+    }
+    & #projects h3 {
+      font-size: 16.5px;
+    }
+  }
+}

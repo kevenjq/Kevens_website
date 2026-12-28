@@ -557,14 +557,14 @@ export class Kit extends Body {
     );
   }
   /* ---- the motor: axis along z, hub in front, its body running off to the left (towards -x) ---- */
-  motor(at, { face = 'z', a = 0, shell = S.white, tail = true } = {}) {
+  motor(at, { face = 'z', a = 0, shell = S.white, tail = true, plug = true } = {}) {
     return this.put(at, face, a, k => {
       const side = new T.Shape();
       side.moveTo(-0.1, 0.72);
       side.lineTo(-2.0, 0.6);
       side.lineTo(-2.0, -0.6);
       side.lineTo(-0.1, -0.72);
-      side.closePath();
+      side.absarc(0, 0, Math.hypot(0.1, 0.72), Math.atan2(-0.72, -0.1), Math.atan2(0.72, -0.1), true); // it ends under the rim, or its edge would show through the disc
       k.set('mo1', () => loose(P.extrude(side, 0.76)), S.steel, pose())
         .set(
           'mo2',
@@ -615,7 +615,7 @@ export class Kit extends Body {
       if (tail) {
         k.beam(3, S.dark, [-3.0, -p, 0], { a: H, d: 0.9 }).add(P.box(0.4, 0.5, 0.5), S.dark, { at: [-2.76, 0, 0] });
       }
-      k.plug([-2.32, 0.62, 0], { face: 'y', slot: S.black });
+      if (plug) k.plug([-2.32, 0.62, 0], { face: 'y', slot: S.black }); // where a cable begins
     });
   }
   /* the turning part of a motor: goes into its own Kit */
@@ -648,9 +648,10 @@ export class Kit extends Body {
       .add(P.slab(w - 0.76, h * 0.5 - 0.26, 0.03, 0.08, { curve: 3 }), S.lcd, { at: [0, top, f + 0.065] })
       .add(P.cyl(0.36, 0.06, 26), S.dark, { at: [w * 0.27, y, f + 0.01], rot: [H, 0, 0] })
       .gear(8, S.a, [w * 0.27, y, f + 0.12], { d: 0.2 });
+    const step = Math.min(0.47, w * 0.17); // on a small one the keys are smaller, clear of each other and of the dial
     for (let i = 0; i < 3; i++)
-      this.add(P.slab(0.36, 0.2, 0.12, 0.09, { curve: 4 }), [S.dark, S.steel, S.steel][i], {
-        at: [-w * 0.32 + i * 0.47, y, f + 0.03],
+      this.add(P.slab(Math.min(0.36, step - 0.06), 0.2, 0.12, 0.09, { curve: 4 }), [S.dark, S.steel, S.steel][i], {
+        at: [-w * 0.32 + i * step, y, f + 0.03],
       });
     this.screenAt = [0, top, f + 0.085, w - 0.8, h * 0.5 - 0.3];
     for (const s of [-1, 1]) {

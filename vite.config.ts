@@ -27,6 +27,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), svgr(), policy],
   build: {
     target: 'es2022',
+    cssTarget: ['safari16', 'chrome107', 'firefox110'], // these do not know nested rules yet
     chunkSizeWarningLimit: 700, // three.js is what it is
     rollupOptions: {
       input: { index: 'index.html', original: 'original/index.html' },

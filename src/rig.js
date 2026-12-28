@@ -8,7 +8,7 @@ export const back = t => {
   const c = 1.25,
     u = t - 1;
   return 1 + (c + 1) * u ** 3 + c * u ** 2;
-}; // lands with a small overshoot, like a snap fit
+}; // goes a little too far, like a snap fit
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 
 const SPREAD = 0.62; // how much of the time is spent on the stagger between parts
@@ -20,14 +20,16 @@ export class Rig {
     this.views = views;
     this.paint = paint;
     this.anchors = {};
+    this.land = Math.abs; // whatever goes too far bounces off what it lands on, instead of going into it
     this.k = 1;
     this.o = 0;
   }
-  /* from: where the part arrives from; at: 0..1, its turn in the sequence; out: where it goes in the exploded view */
-  add(o, { from = [0, 4, 0], at = 0, out = [0, 0, 0] } = {}) {
+  /* from: where the part arrives from; at: 0..1, its turn in the sequence; out: where it goes in the exploded view;
+     stay: it stands still as soon as it is there, because axles are pushed into it right away */
+  add(o, { from = [0, 4, 0], at = 0, out = [0, 0, 0], stay = false } = {}) {
     const g = new T.Group();
     g.add(o);
-    Object.assign(g.userData, { from, at, out });
+    Object.assign(g.userData, { from, at, out, stay });
     this.root.add(g);
     this.slots.push(g);
     return o;
@@ -44,9 +46,10 @@ export class Rig {
   }
   #lay() {
     for (const g of this.slots) {
-      const { from, at, out } = g.userData,
+      const { from, at, out, stay } = g.userData,
         t = clamp((this.k - at * SPREAD) / (1 - SPREAD)),
-        e = 1 - back(t),
+        far = 1 - back(t), // below 0: too far
+        e = far < 0 ? (stay ? 0 : this.land(far)) : far,
         o = this.o;
       g.visible = t > 0;
       g.position.set(from[0] * e + out[0] * o, from[1] * e + out[1] * o, from[2] * e + out[2] * o);

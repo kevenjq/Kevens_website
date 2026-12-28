@@ -57,7 +57,7 @@ export default function letters({ glyphs }) {
   for (const x of [-3.5, 3.5]) floor.beam(10, S.dark, [x, FLOOR - p, 0.5], { face: 'y', a: H, full: [0, 5, 9] }); // these reach under the track
   for (const x of [-7, 7]) for (const z of [1, -2.5]) floor.add(P.cyl(0.2, 0.16, 18), S.black, { at: [x, FLOOR - 0.8, z] });
   for (const x of [-3.5, 3.5]) floor.add(P.cyl(0.2, 0.16, 18), S.black, { at: [x, FLOOR - 0.8, -4] });
-  add(floor, { from: [0, -7, 0], at: 0 });
+  add(floor, { from: [0, -7, 0], at: 0, stay: true });
 
   /* the plate with the family name */
   const plate = new Kit();
@@ -85,7 +85,7 @@ export default function letters({ glyphs }) {
   }
   frame.beam(15, S.white, [-6.5, 0, -0.5], { full: [1, 5, 9, 13] }).beam(9, S.white, [1, 0, -0.5], { full: [2, 6, 8] });
   frame.beam(9, S.steel, [-1.5, 0, -1], { pins: [0, 8] });
-  add(frame, { from: [0, -8, 0], at: 0.08 });
+  add(frame, { from: [0, 8, 0], at: 0.08, stay: true }); // let down onto the floor
   const deck = new Kit();
   deck
     .beam(13, S.white, [-5.5, DECK, 0.5], { pins: [1, 2, 4, 6, 8, 10, 12] })
@@ -103,11 +103,11 @@ export default function letters({ glyphs }) {
     wheels = [],
     idlers = [];
   for (let i = 0; i < N; i++) {
-    const g = rig.add(i ? wheel0.clone() : wheel0, { from: [0, 0, 10], at: 0.24 + i * 0.03 });
+    const g = rig.add(i ? wheel0.clone() : wheel0, { from: [0, 0, 10], at: 0.24 + i * 0.03, stay: true });
     g.position.set(X(i), 0, 0);
     wheels.push(g);
     if (i < N - 1) {
-      const q = rig.add(i ? idler0.clone() : idler0, { from: [0, 0, 10], at: 0.32 + i * 0.03 });
+      const q = rig.add(i ? idler0.clone() : idler0, { from: [0, 0, 10], at: 0.32 + i * 0.03, stay: true });
       q.position.set(X(i) + SP / 2, 0, 0);
       idlers.push(q);
     }
@@ -245,7 +245,7 @@ export default function letters({ glyphs }) {
     .beam(2, S.dark, [LOW[0], LOW[1] - p, -4], { a: H, pins: [1] })
     .beam(2, S.dark, [hx, hy - p, -2], { a: H, pins: [1] })
     .beam(3, S.dark, [hx, hy - 2 * p, -4], { a: H, pins: [2] });
-  add(way, { from: [0, -5, -7], at: 0.5 });
+  add(way, { from: [0, 0, -9], at: 0.5, stay: true });
 
   /* the servo, its cable to the controller, and its arm: the cup is a small tyre lying on the end */
   const servo = new Kit(),
@@ -267,14 +267,14 @@ export default function letters({ glyphs }) {
       { n: 44 },
     )
     .plug([6.1, -0.34, -0.82], { face: '-z' });
-  add(servo, { from: [0, -5, -7], at: 0.58 });
+  add(servo, { from: [0, 0, -9], at: 0.58 });
   const arm = add(
     new Kit()
       .beam(4, S.a, [0, 0, 0], { face: 'x', plus: [0] })
       .add(P.ring(0.37, 0.23, 0.16), S.black, { at: [0, 0.315, -ARM] })
       .axle(1.15, [0.13, 0, 0], { face: 'x' })
       .bush([-0.36, 0, 0], { face: 'x', half: true }),
-    { from: [0, -5, -7], at: 0.64 },
+    { from: [0, 0, -9], at: 0.64 },
     AXLE,
   );
   arm.rotation.x = DOWN;

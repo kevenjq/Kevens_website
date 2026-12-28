@@ -84,10 +84,14 @@ const BUILD = [
 ];
 const HUB = [0.24, 0.36, 0.32, 0.24, 0.26, 0.42, 0.24]; // how far each hub stands out in front, where the pull knob begins
 /* the axles: in front the knob sits on them, straight away where a wheel has no hub (0, 3 and 6). At the back they are so long
-   that a wheel that is pulled out still hangs in a beam, and the first one in the motor. Bushes keep the wheels off the frame */
+   that a wheel that is pulled out still sits in all the beams its axle holds together, and the first one in the motor.
+   Bushes keep the wheels off the frame */
 const NOSE = HUB.map((h, i) => (i % 3 ? h - 0.05 : h + 0.01)),
-  TAIL = [2.35, 3.1, 2.95, 2.5, 2.5, 2.5, 2.5],
+  TAIL = [2.35, 3.1, 3.3, 2.95, 3.45, 3.45, 2.85],
   BUSH = [0, -0.38, -p, -p, -p, -p, 0];
+/* where the wheels come from: from above, only the fourth from the right, or its axle would run into the wheel over it */
+const WAY = Z.map((_, i) => (i === 3 ? [18, 0, 11] : [0, 18, 11])),
+  NEAR = 4.8; // so far in front the longest axle passes everything else
 const knob = P.lathe(
   [
     [0, 0],
@@ -195,7 +199,7 @@ export default function skills() {
   for (const x of [L, L + 12.5]) for (const z of [1, RAIL]) base.add(P.cyl(0.2, 0.16, 18), S.black, { at: [x, -0.8, z] });
   base.panel(13, 1.7, S.white, [-0.9, -0.06, 0.83], { d: 0.18, r: 0.16, pins: false });
   for (const s of [-1, 1]) base.pin([-0.9 + s * 2.95, -0.06, 0.83], { d: 0.18 });
-  rig.add(base.build(), { from: [0, -7, 0], at: 0 });
+  rig.add(base.build(), { from: [0, -7, 0], at: 0, stay: true });
   const map = print(5.4, 0.7, (c, w, h) => {
     const y = h / 2,
       box = (x, y0, a, b, r) => {
@@ -229,7 +233,7 @@ export default function skills() {
     c.stroke();
   });
   map.position.set(-0.9, -0.06, 0.925);
-  rig.add(map, { from: [0, -7, 0], at: 0 });
+  rig.add(map, { from: [0, -7, 0], at: 0, stay: true });
 
   /* frame: links from axle to axle, and legs. The legs are pinned to feet, and the feet to the rail at the back */
   const frame = new Kit(),
@@ -241,10 +245,21 @@ export default function skills() {
     },
     leg = (k, x, y, pins = []) => k.beam(Math.round((y - 0.3) / p) + 1, S.dark, [x, y, LEG], { a: -H, pins: [...pins, -1] });
   link(0, { d: 0.3, pins: [2] }); // pinned to the back of the motor
-  for (const i of [1, 2, 3, 4, 5]) link(i);
+  /* the second one lies too far back for the axles of the wheels that are out: so it has an arm that is pinned to the leg */
+  frame.bent(
+    [
+      [0, 0],
+      [4, 0],
+      [4 - 2 * Math.sin(DIR[1]), -2 * Math.cos(DIR[1])],
+    ],
+    S.steel,
+    [...C[1], LINK[1]],
+    { a: DIR[1], pins: [5, 6] },
+  );
+  for (const i of [2, 3, 4, 5]) link(i);
   link(6, { pins: [3] }); // on to the pin the hammer turns on: this makes a triangle, or the last axle could tip over
   leg(frame, C[0][0], C[0][1] + 3 * p, [0, 1]); // this one goes on upwards: it holds the motor
-  for (const i of [2, 4, 5]) leg(frame, ...C[i]);
+  for (const i of [2, 4, 5]) leg(frame, ...C[i], i > 2 ? [] : [1, 2]);
   leg(frame, ...PV, [0]);
   for (const [i, n] of [
     [1, 3],
@@ -253,13 +268,13 @@ export default function skills() {
     [17, 4],
   ])
     frame.beam(n, S.dark, [L + i * p, p, RAIL], { face: 'y', pins: [0, -1], full: [1, n - 2] });
-  rig.add(frame.build(), { from: [0, 9, 0], at: 0.16 });
+  rig.add(frame.build(), { from: [0, 9, 0], at: 0.16, stay: true });
 
   /* the motor sits behind the first wheel, two studs hold it on its leg */
   const motor = new Kit().motor([0, 0, 0], { a: -H, tail: false });
   for (const y of [2, 3]) motor.pin([0, y * p, -1.555 - MOTOR], { d: 0.36 });
-  rig.add(motor.build(), { from: [-8, 4, 0], at: 0.24 }).position.set(...C[0], MOTOR);
-  const hub = rig.add(new Kit().hub(S.a).build(), { from: [0, 0, 9], at: 0.29 });
+  rig.add(motor.build(), { from: [-12, 6, 0], at: 0.24, stay: true }).position.set(...C[0], MOTOR);
+  const hub = rig.add(new Kit().hub(S.a).build(), { from: WAY[0], at: 0.29, stay: true });
   hub.position.set(...C[0], MOTOR);
 
   /* wheels: each one takes its axle along when it is pulled */
@@ -269,7 +284,7 @@ export default function skills() {
     k.axle(NOSE[i] + TAIL[i], [0, 0, (NOSE[i] - TAIL[i]) / 2]);
     if (BUSH[i]) k.bush([0, 0, BUSH[i]], { half: BUSH[i] !== -p });
     k.add(knob, S.c, { at: [0, 0, HUB[i]], rot: [H, 0, 0] });
-    const o = rig.add(k.build(), { from: [0, 0, 11], at: 0.4 + i * 0.06, out: [0, 0, 0.8] });
+    const o = rig.add(k.build(), { from: WAY[i], at: 0.4 + i * 0.06, out: [0, 0, 0.8] });
     o.position.set(...C[i], 0);
     rig.anchor('g' + i, o, [0, 0, HUB[i] + 0.3]);
     return o;
@@ -284,7 +299,7 @@ export default function skills() {
   }
   snail.closePath();
   const cam = rig.add(new Kit().add(P.extrude(snail, 0.2), S.steel).bush([0, 0, -0.22], { half: true }).build(), {
-    from: [0, 0, 11],
+    from: WAY[6],
     at: 0.36,
   });
   cam.position.set(...C[6], CAM);
@@ -336,8 +351,8 @@ export default function skills() {
     .cable(
       [
         [TX + 0.75, TY - 0.6, -1.2],
-        [C[6][0] - 0.25, C[6][1] - 0.2, -2.35],
-        [C[6][0] + 0.2, C[6][1] - 0.15, -2.72],
+        [C[6][0] - 0.25, C[6][1] - 0.32, -2.35], // round the end of the last axle
+        [C[6][0] + 0.2, C[6][1] - 0.3, -2.72],
         [PV[0] - 0.45, PV[1] - 0.5, -2.45],
         [PV[0] - 0.4, PV[1] + 0.2, -2.15],
         [PV[0], PV[1] + 0.6, -1.9],
@@ -374,13 +389,16 @@ export default function skills() {
   const marks = new Trace(14, -1, 3);
   rig.root.add(marks.o);
 
-  /* A part that lands goes a little too far and comes back: here that would be into what it lands on. So it bounces off instead.
-     Base, frame and motor stay where they land, because the axles are pushed into them right away */
+  /* what is pushed in from the front comes from outside the picture, and goes straight on as soon as its axle
+     reaches as far back as the front of the machine */
   const lay = rig.assemble.bind(rig);
   rig.assemble = k => {
     lay(k);
-    for (const { position: o, userData: g } of rig.slots)
-      if (o.x * g.from[0] + o.y * g.from[1] + o.z * g.from[2] < 0) g.at < 0.3 ? o.set(0, 0, 0) : o.negate();
+    for (const { position: o, userData } of rig.slots) {
+      const [x, y, z] = userData.from,
+        off = Math.max(0, (o.z - NEAR) / (z - NEAR));
+      if (z > 8) o.set(x * off, y * off, o.z);
+    }
   };
 
   /* ---------- running ---------- */
@@ -482,6 +500,7 @@ export default function skills() {
       q0 = (q ??= Math.max(0, lift)); // at first it is where the cam holds it
     qv -= 34 * dt;
     q += qv * dt;
+    armed = rig.k >= 1 && (armed || q > 0.06); // while parts still arrive or come loose there is no hammer to strike with, and no cable
     if (q < 0) {
       if (armed) {
         armed = false;
@@ -497,9 +516,8 @@ export default function skills() {
       q = lift;
       qv = dt && clamp((q - q0) / dt, -9, 3);
     }
-    if (q > 0.06) armed = true;
     lever.rotation.z = -q;
-    button.position.y = TY - Math.max(0, PRESS - REACH * Math.sin(q));
+    button.position.y = TY - Math.max(0, PRESS - REACH * Math.sin(q) - lever.parent.position.y); // the hammer lands on it last of all
 
     ring += dt;
     marks.o.visible = ring < 0.32;

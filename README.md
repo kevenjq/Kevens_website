@@ -19,7 +19,7 @@ npm run dev
 | `npm run preview` | shows what is in `dist/`                                         |
 | `npm run lint`    | looks for mistakes in the code                                   |
 
-`main` is what is live.
+`main` is what is live. `legacy-code` keeps the first homepage as it was live until December 2026.
 
 ## What is where
 
@@ -28,18 +28,19 @@ npm run dev
 | `index.html`      | the words of the site, complete and readable without any script                                           |
 | `src/app.js`      | wires the words to the machines: scrolling, keys, touch, cards                                            |
 | `src/data.js`     | the words that the script needs, and the list of songs                                                    |
+| `src/style.css`   | the look of the machine pages. `src/plan.css` is the look of the blueprints                               |
 | `src/stage.js`    | the canvas, the shaft, the camera, and the wave of paint when the gear changes                            |
 | `src/ink.js`      | the drawing style: flat colours, hatching and ink lines, as shaders for three.js                          |
 | `src/kit.js`      | the building kit. `src/parts.js` holds the shapes, `src/rigs/` one file for each machine                  |
 | `src/music.js`    | plays the hour of music piece by piece, without a gap                                                     |
 | `original/`       | the first homepage, in React, TypeScript and Tailwind. It still runs, behind reverse gear                 |
 | `music/`          | the music as source: twelve song sheets and the band that plays them                                      |
-| `public/`         | files that are served as they are: music, fonts, icons, the 404 page                                      |
+| `public/`         | files that are served as they are: music, fonts, icons, drawings of the machines, the 404 page            |
 
 ## How it behaves
 
 - The new page needs no framework: plain JavaScript modules and three.js. The first machine starts with the first code, the others are fetched while you look at it.
-- Without WebGL or JavaScript, on paper, or after a press on Blueprints, everything stands on one plain page.
+- After a press on Blueprints a wave takes the paint off the machine, and everything stands on five sheets with line drawings. The same sheets are there without WebGL or JavaScript, and on paper. `/#blueprints` leads straight to them.
 - Whoever has asked their system for less motion gets machines that stand still.
 - Nothing is loaded from other companies, and there are no cookies and no trackers. A content security policy, added by the build, makes the browser insist on it.
 
