@@ -485,6 +485,9 @@ input[type='range']::-moz-range-thumb {
 .drive :is(#steps, #crafts) > li:not(.open) > .head > button:hover:before {
   background-color: var(--pale);
 }
+.pile > li > .head > button.dodge span {
+  opacity: 0;
+}
 .pile > li > .head > button:focus-visible {
   outline: 3px solid var(--grab);
   outline-offset: -5px;
@@ -637,7 +640,7 @@ h2:focus {
 }
 .fitted {
   padding: 9px 13px;
-  min-height: 62px;
+  min-height: 68px;
   background: #ffeec0;
   border: 2px solid var(--ink);
   border-radius: 11px;
@@ -825,10 +828,10 @@ h2:focus {
   align-items: center;
   overflow-wrap: anywhere;
 }
-.reach a {
+:is(.reach, .note) a {
   position: relative;
 }
-.reach a::after {
+:is(.reach, .note) a::after {
   content: '';
   position: absolute;
   inset: -11px -8px;
@@ -2354,6 +2357,10 @@ html.drive body {
   .drive .gate.tucked {
     transform: scale(0.28);
   }
+  /* the last line ends before it */
+  .drive #contact .note {
+    padding-right: 66px;
+  }
   /* the names of the parts need the edges */
   .drive:has(#apart[aria-pressed='true']) .belt > button {
     visibility: hidden;
@@ -2486,6 +2493,26 @@ html.drive body {
   .drive .belt {
     top: 92px;
   }
+  /* name and answer in one go: then the strip never changes its height under the finger */
+  .fitted {
+    min-height: 72px;
+  }
+  .fitted b {
+    display: inline;
+    margin-right: 0.3em;
+  }
+}
+@media (min-width: 620px) and (max-width: 979px) and (min-height: 561px) {
+  /* the feet of the train stand a little lower than the picture ends */
+  .drive main > #skills {
+    padding-top: 27px;
+  }
+}
+/* in two lines it still stands beside the picture */
+@media (min-width: 620px) and (max-width: 839px) and (min-height: 561px) {
+  .drive .kinds .own span {
+    display: block;
+  }
 }
 @media (max-height: 560px) and (max-width: 979px) and (orientation: landscape) {
   .drive main {
@@ -2580,6 +2607,12 @@ html.drive body {
   .fitted {
     min-height: 61px;
     padding: 7px 12px;
+  }
+}
+/* so narrow that the longest answer takes three lines */
+@media (min-width: 620px) and (max-width: 639px) {
+  .fitted {
+    min-height: 82px;
   }
 }
 @media (min-width: 980px) and (max-height: 1060px) {

@@ -59,6 +59,7 @@ class Pile {
     this.heads = $$(':scope>li>.head>button', list);
     this.n = this.heads.length;
     this.heads.forEach((b, i) => (b.onclick = () => stage && deal(i)));
+    list.addEventListener('transitionend', () => stage && this.dodge()); // a slow phone is not done when the clock says so
   }
   lay(n) {
     this.at = n;
@@ -100,6 +101,17 @@ class Pile {
       m = $('main').getBoundingClientRect();
     return dir > 0 ? c.bottom - 28 <= m.bottom : c.top >= m.top - 4;
   }
+  /* on a phone the small stick lies over the lowest heads: a note that it would cut is left out */
+  dodge() {
+    const g = $('#gate'),
+      x = g.offsetLeft + g.offsetWidth * 0.72, // as small as it is there, see .tucked. Its drawing does not fill the box
+      y = g.offsetTop + g.offsetHeight * 0.72 + 7,
+      end = g.offsetTop + g.offsetHeight - 5;
+    for (const b of this.heads) {
+      const r = b.lastElementChild.getBoundingClientRect();
+      b.classList.toggle('dodge', small() && r.right > x && r.bottom > y && r.top < end);
+    }
+  }
   /* while the pile moves, the open card stays in sight, and if there is room also the head of the one before it */
   keep() {
     const m = $('main'),
@@ -114,11 +126,14 @@ class Pile {
           /* everything from the heading of the page down to the end of the open card fits: then nothing moves */
           whole = top + tall - 28 <= m.clientHeight,
           free = m.clientHeight + 24 - tall,
-          above = this.at && free >= 44 ? Math.min(52, free) : 8, // a tall card gets all the room, and only an edge of the one before it shows
+          prior = this.cards[this.at - 1],
+          head = prior ? this.card.offsetTop - prior.offsetTop - body(prior).offsetHeight + 2 : 0, // how much of the card before it can be seen
+          above = head && free >= head ? head : 4, // a tall card gets all the room, and only an edge of the one before it shows
           want = whole ? Math.min(room, this.at ? 4 : 0) : Math.max(0, Math.min(room, top - above)),
           last = still() || performance.now() > end;
         m.scrollTop = last ? want : m.scrollTop + (want - m.scrollTop) * 0.3;
         m.classList.toggle('held', this.fits);
+        this.dodge();
         if (!last) requestAnimationFrame(run);
       };
     run();
@@ -446,6 +461,12 @@ function layout() {
       r.y = under;
     }
   }
+  if (gear === 'contact' && W < 980) {
+    const low = Math.max(0, $('.logo').getBoundingClientRect().bottom - r.y + 5); // its dish stays clear of the name
+    r.y += low;
+    r.h -= low;
+    if (W > H) r.w *= 0.95; // lying on its side: smaller, or its foot would leave the window
+  }
   /* room for the card above the machine */
   if (gear === 'keven' && how.box.classList.contains('short') && !how.box.hidden) {
     const tip = Math.max(0, how.box.offsetTop + how.box.offsetHeight + 4 - r.y);
@@ -468,6 +489,7 @@ function layout() {
   for (const p of pins) p.w = p.h = 0;
   if (gear === 'original') rear.place();
   if (gear === 'facts') board.fit();
+  STOPS[gear]?.pile?.dodge();
   how.place();
 }
 
@@ -539,6 +561,7 @@ async function go(next, quick) {
     if (gear !== next) return; // the visitor has gone on
     if (gear === 'facts') board.out(false); // no robot, no sign: then the facts stand in the text
     STOPS[gear]?.pile?.list.classList.add('flat'); // no machine: then all the cards lie open
+    STOPS[gear]?.pile?.dodge();
     return;
   }
   if (gear !== next) return;
@@ -813,14 +836,14 @@ const PAGES = ['keven', 'facts', 'projects', 'experience', 'skills', 'contact', 
     if (STOPS[gear]?.pile) return STOPS[gear].pile.seen(dir);
     const m = $('main'),
       few = PAGES.indexOf(gear) < 2 ? 64 : 0, // the first two pages: in a low window only their last button lies below the edge
-      cue = small() && $('section.on .cue', m);
+      cue = innerWidth < 980 && $('section.on .cue', m);
     if (gear === 'projects') {
       const c = minis[cur].getBoundingClientRect(),
         b = m.getBoundingClientRect();
-      if (dir > 0 ? c.bottom - 6 <= b.bottom : c.top >= b.top - 4) return true; // the card is read: what lies around it does not matter
+      if (dir > 0 ? c.bottom - 25 <= b.bottom : c.top >= b.top - 4) return true; // the card is read: what lies around it does not matter
     }
     if (dir < 0) return m.scrollTop <= (few || 1);
-    if (cue && cue.getBoundingClientRect().bottom <= innerHeight + 10) return true; // on a phone: as soon as one can read what comes next
+    if (cue && cue.getBoundingClientRect().bottom <= innerHeight + 10) return true; // on phones and tablets: as soon as one can read what comes next
     return m.scrollTop + m.clientHeight >= m.scrollHeight - (few || 30); // a last line of margin is not worth a movement of its own
   };
 const zoomed = () => visualViewport?.scale > 1.05, // then a hand moves the picture, not the page
@@ -891,6 +914,12 @@ function scrolling() {
       if (!thaw) Object.assign(m.style, { paddingRight: m.offsetWidth - m.clientWidth + 'px', overflowY: 'hidden' }); // as wide as with its bar
       clearTimeout(thaw);
       thaw = setTimeout(melt, 260);
+    },
+    /* after a swipe the next text begins at its top: the last bit of the swing does not count */
+    settle = () => {
+      if (!thaw || STOPS[gear]?.pile) return;
+      m.scrollTop = 0;
+      requestAnimationFrame(settle);
     };
   /* the machine feels the hand before it lets go: pulled at, it comes loose. Not where it stays, and only the next robot or part comes */
   const pull = (d, much) => {
@@ -1008,7 +1037,10 @@ function scrolling() {
         dy = q.y - a.clientY,
         far = Math.abs(dy) > 52 && Math.abs(dy) > 1.4 * Math.abs(q.x - a.clientX);
       /* enlarged, the picture moves first. And what is left of the swing must not move the next text */
-      if (far && (dy > 0 ? q.down : q.up) && Math.abs(slid() - q.z) < 4 && turn(Math.sign(dy), false, true)) freeze();
+      if (far && (dy > 0 ? q.down : q.up) && Math.abs(slid() - q.z) < 4 && turn(Math.sign(dy), false, true)) {
+        freeze();
+        settle();
+      }
       q = null;
     },
     { passive: true },
@@ -1845,6 +1877,7 @@ if (gl) {
       e => {
         if (small() && e.target.scrollTop > 24) $('#gate').classList.add('tucked');
         trip.look();
+        STOPS[gear]?.pile?.dodge();
       },
       { passive: true },
     );
