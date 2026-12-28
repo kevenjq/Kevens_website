@@ -327,14 +327,21 @@ export class Stage {
     const p = (o.isObject3D ? o.getWorldPosition(new T.Vector3()) : new T.Vector3(...o)).project(this.cam);
     return { x: ((p.x + 1) / 2) * this.W, y: ((1 - p.y) / 2) * this.H };
   }
-  /* keep the pace: if frames are slow for a while, draw fewer pixels */
+  /* keep the pace: if frames are slow for a while, draw fewer pixels. If that changes nothing, the screen itself is slow
+     (a phone that saves its battery): then all of them again */
   #pace(dt) {
     if (this.fixed || dt > 0.5) return;
-    this.slow = lerp(this.slow, dt > 0.04 ? 1 : 0, 0.03);
-    if (this.slow > 0.8 && this.ratio > 1) {
+    this.mean = lerp(this.mean || dt, dt, 0.1);
+    this.slow = lerp(this.slow, dt > 0.03 ? 1 : 0, 0.03);
+    if (this.slow < 0.8) return;
+    this.slow = 0;
+    if (this.ratio > 1) {
+      this.first ||= [this.ratio, this.mean];
       this.ratio = Math.max(1, this.ratio - 0.35);
-      this.slow = 0;
-      this.size();
-    }
+    } else if (this.first && this.mean > 0.9 * this.first[1]) {
+      this.ratio = this.first[0];
+      this.fixed = true;
+    } else return;
+    this.size();
   }
 }
