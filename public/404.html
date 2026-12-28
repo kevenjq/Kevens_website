@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>404, this part is missing</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffabc6">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<!-- The host shows this page for every address that does not exist, however deep: so every path here begins at the root. -->
+<style>
+  @font-face { font-family: Anybody; src: url(/fonts/anybody.woff2) format('woff2'); font-weight: 100 900; font-stretch: 50% 150%; font-display: swap; }
+  @font-face { font-family: 'Instrument Sans'; src: url(/fonts/instrument-sans.woff2) format('woff2'); font-weight: 400 700; font-stretch: 75% 100%; font-display: swap; }
+  :root { color-scheme: only light; }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    min-height: 100vh; min-height: 100dvh; padding: clamp(20px, 5vw, 64px); background: #ffabc6; color: #14110f;
+    display: grid; grid-template-columns: minmax(270px, 440px) minmax(0, 600px); gap: clamp(20px, 5vw, 80px); align-items: center; justify-content: center;
+    font: 500 19px/1.45 'Instrument Sans', system-ui, sans-serif;
+  }
+  h1 { font: 900 clamp(38px, 5.4vw, 66px)/1 Anybody, 'Arial Black', sans-serif; font-stretch: 125%; text-wrap: balance; margin-bottom: .45em; }
+  p { margin-bottom: 1.5em; text-wrap: pretty; }
+  a {
+    display: inline-block; padding: .8em 1.15em; border: 2.5px solid #14110f; border-radius: 11px; background: #2c4bff; color: #fffaf0; box-shadow: 0 5px 0 #14110f;
+    font-weight: 600; font-size: 17px; line-height: 1.1; text-decoration: none; transition: transform .09s, box-shadow .09s;
+  }
+  a:hover { background: #4a66ff; }
+  a:active { transform: translateY(4px); box-shadow: 0 1px 0 #14110f; }
+  a:focus-visible { outline: 3px solid #2c4bff; outline-offset: 3px; }
+  img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; transform-origin: 50% 98%; }
+  @media (max-width: 700px) { body { grid-template-columns: minmax(0, 480px); align-content: center; } img { max-height: 46vh; } }
+  @media (prefers-reduced-motion: no-preference) {
+    img { animation: search 4.8s steps(14) infinite; }
+    @keyframes search { 0%, 8%, 50%, 58%, 100% { transform: none; } 22%, 40% { transform: rotate(-2.6deg); } 72%, 90% { transform: rotate(2.6deg); } }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>This part is missing</h1>
+  <p>There is nothing at this address. The robot is looking for its head, too.</p>
+  <a href="/">Back to the machine</a>
+</main>
+<img src="/404.webp" width="1092" height="1088" alt="A robot made of building-kit parts, without a head. Its display says 404.">
+</body>
+</html>
