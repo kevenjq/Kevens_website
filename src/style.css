@@ -1499,9 +1499,11 @@ html.drive body {
 /* reversing camera */
 #rear {
   position: fixed;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
   z-index: 3;
   overflow: hidden;
-  border-radius: 10px;
   background: #7cc4dc;
 }
 #rear iframe {
@@ -1561,7 +1563,9 @@ html.drive body {
   inset: 0 !important;
   width: auto !important;
   height: auto !important;
-  border-radius: 0;
+  transform: none !important;
+  clip-path: none !important;
+  visibility: visible !important;
   z-index: 20;
 }
 #rear.full iframe {

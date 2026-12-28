@@ -5,7 +5,8 @@ import { U, Trace, paint, ground, wave, flow } from './ink.js';
 import { clamp, lerp, smooth, damp } from './rig.js';
 
 const IDLE = 0.95,
-  RAYS = 30;
+  RAYS = 30,
+  FIRST = 0.85; // seconds: the first of two waves
 export class Stage {
   constructor(canvas, { still, parts }) {
     Object.assign(this, {
@@ -107,6 +108,16 @@ export class Stage {
     }
     return rig;
   }
+  /* the same machine once more: it comes apart while another paint runs over the page, and together while its own runs back */
+  again(other, [x, y]) {
+    if (this.still() || !this.rig || this.old || this.s < 1.2) return false;
+    this.s = this.pull = 0;
+    this.shot = 'main';
+    this.back = [-x, -y];
+    paint(other);
+    wave([x, y]);
+    return true;
+  }
   hold(on) {
     this.held = on;
   }
@@ -131,10 +142,17 @@ export class Stage {
       this.r.render(this.sc, this.cam);
       return;
     }
+    this.s = Math.min(9, this.s + dt / (this.s < 1.25 ? this.stretch || 1 : 1));
+    if (this.back && this.s > FIRST) {
+      paint(rig.paint);
+      wave(this.back);
+      this.back = null;
+      this.s = 0.15; // the page is empty now, so no time is lost
+    }
     /* the drive */
-    const s = (this.s = Math.min(9, this.s + dt / (this.s < 1.25 ? this.stretch || 1 : 1))),
+    const { s, back } = this, // back: the first of two waves is under way
       clutch = s < 0.5,
-      kick = s > 0.45 && s < 1.5 ? 3.4 * (1 - (s - 0.45) / 1.05) : 0;
+      kick = s > 0.45 && s < 1.5 && !back ? 3.4 * (1 - (s - 0.45) / 1.05) : 0;
     this.rev = damp(this.rev, this.held ? 5.2 : 0, this.held ? 3 : 2, dt);
     const want = !this.on || still ? 0 : this.dir * (clutch ? 0.15 : IDLE + kick + this.rev);
     this.w = damp(this.w, want, clutch ? 9 : this.on ? 5 : 2.2, dt);
@@ -152,14 +170,14 @@ export class Stage {
     }
     this.loose = damp(this.loose, this.pull, this.pull ? 16 : 9, dt);
     if (this.loose < 0.002) this.loose = 0;
-    const k = still ? 1 : clamp((s - 0.2) / 1.0) * (1 - this.loose);
+    const k = still ? 1 : (back ? 1 - clamp((s - 0.06) / 0.6) : clamp((s - 0.2) / 1.0)) * (1 - this.loose);
     rig.root.visible = k > 0;
     if (this.k !== k || rig !== this.kr) {
       rig.assemble(k);
       this.k = k;
       this.kr = rig;
     }
-    flow(this.t * 0.8, still ? 1 : smooth(clamp((s - 0.03) / 1.1))); // the wave takes its time, and its curves with it
+    flow(this.t * 0.8, still ? 1 : smooth(clamp((s - 0.03) / (back ? FIRST - 0.05 : 1.1)))); // the wave takes its time, and its curves with it
     this.#listen(dt, still || s < 1);
     this.#run(rig, dt, still);
     this.#camera(dt, s);
@@ -304,9 +322,9 @@ export class Stage {
       px: Math.max(1, Math.min(w / v.span[0], h / v.span[1])),
     };
   }
-  /* where a point of a machine is on the page, in CSS pixels */
+  /* where a point of a machine is on the page, in CSS pixels. o: an anchor, or a place in the world */
   spot(o) {
-    const p = o.getWorldPosition(new T.Vector3()).project(this.cam);
+    const p = (o.isObject3D ? o.getWorldPosition(new T.Vector3()) : new T.Vector3(...o)).project(this.cam);
     return { x: ((p.x + 1) / 2) * this.W, y: ((1 - p.y) / 2) * this.H };
   }
   /* keep the pace: if frames are slow for a while, draw fewer pixels */

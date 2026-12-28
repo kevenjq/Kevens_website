@@ -1,4 +1,4 @@
-/* Reverse: a robot on tracks backs up and carries a screen in a frame of beams. His first homepage runs inside the frame,
+/* Reverse: a robot on tracks backs up and carries a screen in a frame of beams. My first homepage runs inside the frame,
    so the frame is seen straight from the front; the tracks run backwards with the shaft. */
 import * as T from 'three';
 import { SLOT as S, print } from '../ink.js';
@@ -119,6 +119,8 @@ export default function monitor() {
 
   rig.anchor('tl', rig.root, [-x, y1, z - 0.02]);
   rig.anchor('br', rig.root, [x, y0, z - 0.02]);
+  /* for the page that lies on the screen: its size, how deep it lies behind the front of the beams, and how far their edges are from its own */
+  rig.screen = { x: -x, y: y1, w: W, h: HH, deep: 0.255, gap: { side: X - 0.235 - x, top: yt - 0.235 - y1, low: y0 - yb - 0.235 } };
   let a = 0,
     b = 0;
   rig.groove = 0; // a real page stands on its screen

@@ -332,6 +332,20 @@ const jump = g => {
   else location.hash = g;
 };
 
+/* a click on my name, where it already stands: the paint of another page runs over this one and back again */
+const GROUNDS = ['#ffc62e', '#ffabc6', '#86e3bd', '#c5adff', '#d0f04a', '#ff5a36']; // of the other pages, in their order
+let shade = 0;
+$('.logo').addEventListener('click', e => {
+  if (gear !== 'keven' || !driving()) return;
+  e.preventDefault();
+  if (!stage.again({ ground: GROUNDS[shade % GROUNDS.length] }, [1, -0.62])) return;
+  shade++;
+  sound.clunk();
+  navigator.vibrate?.(12);
+  root.classList.add('shifting');
+  setTimeout(() => root.classList.remove('shifting'), 230);
+});
+
 /* ---------- neutral ---------- */
 enter.keven = rig => {
   how.greet(rig);
@@ -758,6 +772,10 @@ const minis = $$('article'),
     scraper: { belt: 'Job ads come in', head: 'BeautifulSoup reads them', tray: 'Matches land here' },
     camera: { iris: 'OpenCV sees a face', body: 'App in KivyMD', lock: 'Accounts in MySQL' },
     car: { car: 'You steer', road: 'The track, in pygame', arm: 'Holds the car' },
+    tailor: { sheet: 'My CV', needle: 'Takes in what is too wide', scissors: 'Cut off what does not belong' },
+    ninja: { bowl: 'Noodles without end', mouth: 'Always hungry', arm: 'Never drops one' },
+    houses: { beach: 'Beach houses', nature: 'Nature houses', city: 'Apartments' },
+    quotes: { drums: 'Picture, quote and colour', button: 'One press', cat: 'Cats only' },
   };
 let cur = 0;
 say();
@@ -1042,20 +1060,37 @@ const rear = {
   box: $('#rear'),
   frame: $('#old'),
   k: 0,
+  /* the page lies on the screen of the robot and turns with it. The camera knows no vanishing point, so three corners say everything,
+     and what the beams in front of the screen hide is a straight strip on each side */
   place() {
-    const rig = this.rig;
+    const { rig, k, box } = this;
     if (!rig || gear !== 'original') return;
-    const a = stage.spot(rig.anchors.tl),
-      b = stage.spot(rig.anchors.br),
-      s = this.box.style;
-    Object.assign(s, { left: a.x + 'px', top: a.y + 'px', width: b.x - a.x + 'px', height: b.y - a.y + 'px' });
-    const w = b.x - a.x,
-      h = b.y - a.y,
-      z = w / 1280,
-      e = this.k;
-    const q = 0.16 + 0.84 * e;
-    this.frame.style.height = h / z + 'px';
-    this.frame.style.transform = `translate(${(w * (1 - q)) / 2}px,${h * (1 - q) * 0.46}px) scale(${z * q})`;
+    const at = rig.anchors.tl.position, // the left top corner, from the middle of the robot
+      { x, y, w, h, deep, gap } = rig.screen,
+      [cx, cy, cz] = stage.cam.matrixWorld.elements.slice(8, 11); // towards the camera
+    box.style.visibility = cz > 0.03 ? '' : 'hidden'; // from behind there is only the back of the screen
+    if (cz <= 0.03) return;
+    const [a, b, c] = [
+        [x, y],
+        [x + w, y],
+        [x, y - h],
+      ].map(q => stage.spot([...q, at.z])),
+      m = stage.now.px,
+      W = w * m,
+      H = h * m,
+      z = W / 1280,
+      q = 0.16 + 0.84 * k,
+      side = (deep * cx) / cz,
+      up = (deep * cy) / cz,
+      cut = v => Math.max(0, v * m) + 'px';
+    Object.assign(box.style, {
+      width: W + 'px',
+      height: H + 'px',
+      transform: `matrix(${[(b.x - a.x) / W, (b.y - a.y) / W, (c.x - a.x) / H, (c.y - a.y) / H, a.x, a.y]})`,
+      clipPath: `inset(${[cut(up - gap.top), cut(side - gap.side), cut(-up - gap.low), cut(-side - gap.side)].join(' ')} round 6px)`,
+    });
+    this.frame.style.height = H / z + 'px';
+    this.frame.style.transform = `translate(${(W * (1 - q)) / 2}px,${H * (1 - q) * 0.46}px) scale(${z * q})`;
   },
   away() {
     this.id = (this.id || 0) + 1;
@@ -1210,6 +1245,10 @@ function hands() {
     recorder: m => m.jolt(),
     scraper: m => m.want((m.wish = ((m.wish ?? 0) + 1) % 3)),
     camera: m => m.look(),
+    tailor: m => m.tap(),
+    ninja: m => m.tap(),
+    houses: m => m.tap(),
+    quotes: m => m.tap(),
   };
   const up = e => {
     if (e.pointerId !== d?.id) return;
