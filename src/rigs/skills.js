@@ -178,11 +178,29 @@ const NUM = {
   7: ['###', '..#', '..#', '.#.', '.#.'],
   8: ['###', '#.#', '###', '#.#', '###'],
   9: ['###', '#.#', '###', '..#', '###'],
+  A: ['###', '#.#', '###', '#.#', '#.#'],
+  H: ['#.#', '#.#', '###', '#.#', '#.#'],
+  I: ['###', '.#.', '.#.', '.#.', '###'],
+  L: ['#..', '#..', '#..', '#..', '###'],
+  O: ['###', '#.#', '#.#', '#.#', '###'],
+  P: ['###', '#.#', '###', '#..', '#..'],
+  Y: ['#.#', '#.#', '###', '.#.', '.#.'],
 };
+/* what the controller says while another card lies open. The first one is about the train: then it counts */
+const STAR = ['....#....', '...###...', '#########', '.#######.', '..#####..', '.###.###.', '.#.....#.'],
+  SAY = [null, ['AI'], ['PY'], ['HOLA', 'HI', 'HALLO'], [STAR]];
 
 export default function skills() {
   const main = { az: -0.4, el: 0.27, span: [13.9, 7.8], at: [0.84, 2.34, -0.6] },
-    rig = new Rig({ paint, views: { main, out: { ...main, az: -0.76, el: 0.3, span: [14.4, 8.6], at: [0.5, 2.3, 0] } } });
+    rig = new Rig({
+      paint,
+      views: {
+        main,
+        out: { ...main, az: -0.76, el: 0.3, span: [14.4, 8.6], at: [0.5, 2.3, 0] },
+        turn: { ...main, az: -0.14, el: 0.17 }, // a look from the other side while the controller changes its subject
+        desk: { az: -0.34, el: 0.2, span: [9.4, 7], at: [3.1, 2.7, 0] }, // and on a phone the controller from close by
+      },
+    });
   rig.under = Z.map(z => (z > 30 ? 0.66 : 0.5));
 
   /* base: a ladder of beams, with a plate that says what the train is for */
@@ -420,11 +438,19 @@ export default function skills() {
     armed = false,
     ring = 9, // hammer angle and speed, whether it has been lifted since the last strike, and seconds since then
     count = 0;
+  let topic = 0, // the card that lies open
+    said = 0; // how often the hammer has fallen since then
   const tell = () => {
-    const s = String(count % 1000).padStart(3, '0');
-    lcd.show([0, 1, 2, 3, 4].map(r => [...s].map(c => NUM[c][r]).join('.')));
+    const words = SAY[topic],
+      s = words ? words[said % words.length] : String(count % 1000).padStart(3, '0');
+    lcd.show(Array.isArray(s) ? s : [0, 1, 2, 3, 4].map(r => [...s].map(c => NUM[c][r]).join('.')));
   };
   tell();
+  rig.tell = n => {
+    topic = n;
+    said = 0;
+    tell();
+  };
 
   rig.onStrike = null;
   rig.pull = i => {
@@ -506,6 +532,7 @@ export default function skills() {
         armed = false;
         ring = 0;
         count++;
+        said++;
         tell();
         rig.onStrike?.();
       }

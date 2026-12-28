@@ -18,16 +18,11 @@
     root.dataset.gear = page.id;
     document.querySelector('article')?.classList.add('on');
     /* where the words begin: the same rule as share() in src/app.js */
-    let top =
-      page.id === 'facts'
-        ? H < 600 && W < 620
-          ? '70%'
-          : '66%'
-        : W >= 620
-          ? '51%'
-          : page.id === 'projects'
-            ? 'calc(44% + 40px)'
-            : '44%';
+    let top = '44%';
+    if (page.id === 'facts') top = H < 600 && W < 620 ? '70%' : '66%';
+    else if (page.id === 'skills') top = Math.round(Math.min((H < 640 ? 0.4 : 0.44) * H, 0.56 * W + 82)) + 'px';
+    else if (W >= 620) top = page.id === 'experience' ? '44%' : '51%';
+    else if (page.id === 'projects') top = 'calc(44% + 40px)';
     if (page.id === 'keven' && W < 620) {
       const p = page.querySelector('p:not(.lead, .further)');
       top = Math.round(Math.max(0.36 * H, Math.min(0.48 * H, H - p.offsetTop - p.offsetHeight - 92))) + 'px';

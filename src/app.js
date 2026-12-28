@@ -46,11 +46,87 @@ root.classList.remove('early'); // public/start.js has set the layout, from here
 let gear = null,
   stage = null,
   gate = null;
-const minis = $$('article'), // the projects,
-  steps = $$('#steps>li>button'), // and the cards of the second gear
-  LAST = steps.length;
-let cur = 0,
-  card = 0; // which of them one is at
+const minis = $$('article'); // the projects
+let cur = 0; // and which of them one is at
+/* cards on a pile: every card lies on the one before it, so that only its head can be seen */
+class Pile {
+  at = 0; // the card that lies open
+  /* mark: what the open one is to a screen reader, if not just the open one */
+  constructor(list, deal, mark) {
+    this.list = list;
+    this.mark = mark;
+    this.cards = [...list.children];
+    this.heads = $$(':scope>li>.head>button', list);
+    this.n = this.heads.length;
+    this.heads.forEach((b, i) => (b.onclick = () => stage && deal(i)));
+  }
+  lay(n) {
+    this.at = n;
+    /* the focus does not stay behind in a card that closes */
+    if (this.cards.some((c, i) => i !== n && body(c).contains(document.activeElement)))
+      this.heads[n].focus({ preventScroll: true });
+    this.heads.forEach((b, i) => {
+      const on = i === n,
+        li = this.cards[i];
+      b.setAttribute('aria-expanded', on);
+      if (this.mark && on) b.setAttribute('aria-current', this.mark);
+      else b.removeAttribute('aria-current');
+      li.classList.toggle('open', on);
+      li.style.setProperty('--deep', Math.max(0, n - i)); // how many cards lie on it
+    });
+    say();
+  }
+  get card() {
+    return this.cards[this.at];
+  }
+  /* without its machine all the cards of a pile lie open */
+  get flat() {
+    return this.list.classList.contains('flat');
+  }
+  /* how high the open card is as soon as it lies wholly open */
+  get tall() {
+    const c = this.card;
+    return c.offsetHeight - body(c).offsetHeight + body(c).firstElementChild.scrollHeight;
+  }
+  /* it fits into the window. Then the text is held: no swipe moves it, every one brings the next card */
+  get fits() {
+    return !this.flat && this.tall - 28 <= $('main').clientHeight; // its last bit is only margin
+  }
+  /* is the open card in sight, down to its end or up to its head? Then the next movement brings the next card.
+     What lies above and below it does not matter: nobody has to scroll the pile first */
+  seen(dir) {
+    if (this.fits) return true;
+    const c = this.card.getBoundingClientRect(),
+      m = $('main').getBoundingClientRect();
+    return dir > 0 ? c.bottom - 28 <= m.bottom : c.top >= m.top - 4;
+  }
+  /* while the pile moves, the open card stays in sight, and if there is room also the head of the one before it */
+  keep() {
+    const m = $('main'),
+      end = performance.now() + 620,
+      id = (this.id = (this.id || 0) + 1),
+      run = () => {
+        if (id !== this.id || !this.list.offsetParent) return;
+        const closing = this.flat ? 0 : this.cards.slice(0, this.at).reduce((h, c) => h + body(c).offsetHeight, 0),
+          top = m.scrollTop + this.card.getBoundingClientRect().top - m.getBoundingClientRect().top - closing, // where its head will stand
+          tall = this.tall,
+          room = m.scrollHeight - m.clientHeight,
+          /* everything from the heading of the page down to the end of the open card fits: then nothing moves */
+          whole = top + tall - 28 <= m.clientHeight,
+          free = m.clientHeight + 24 - tall,
+          above = this.at && free >= 44 ? Math.min(52, free) : 8, // a tall card gets all the room, and only an edge of the one before it shows
+          want = whole ? Math.min(room, this.at ? 4 : 0) : Math.max(0, Math.min(room, top - above)),
+          last = still() || performance.now() > end;
+        m.scrollTop = last ? want : m.scrollTop + (want - m.scrollTop) * 0.3;
+        m.classList.toggle('held', this.fits);
+        if (!last) requestAnimationFrame(run);
+      };
+    run();
+  }
+}
+const body = li => li.querySelector(':scope>div'); // what a card shows when it lies open
+const steps = new Pile($('#steps'), i => deal(i), 'step'),
+  crafts = new Pile($('#crafts'), i => craft(i));
 
 /* ---------- the blueprints ----------
    A wave of blue takes the paint off the machine, and then the sheets lie over it, at the one with the same machine. On the way back the paint returns.
@@ -141,7 +217,7 @@ async function sheets(on, now, to) {
   } else {
     address(to);
     if (stage && gate) {
-      lay(card);
+      for (const q of [steps, crafts]) q.lay(q.at);
       layout();
       stage.view();
       if (!now && !still()) stage.wear(PLAN); // it comes back as a drawing, and gets its paint again
@@ -320,7 +396,8 @@ function between() {
 function share(W, H) {
   const here = gear || $('main>section.on')?.id;
   if (here === 'facts') return H < 600 && W < 620 ? '70%' : '66%'; // the sign needs room, its page has few words
-  if (W >= 620) return '51%';
+  if (here === 'skills') return Math.round(Math.min((H < 640 ? 0.4 : 0.44) * H, 0.56 * W + 82)) + 'px'; // a train is long and low
+  if (W >= 620) return here === 'experience' ? '44%' : '51%'; // the piles need the room
   if (here === 'projects') return 'calc(44% + 40px)'; // the bar with all the robots stands above them
   if (here !== 'keven') return '44%';
   /* on the first page all of them must be in sight and clear of the gear stick; the machine takes the rest */
@@ -431,6 +508,7 @@ async function go(next, quick) {
   });
   root.dataset.gear = next;
   $('main').scrollTop = 0;
+  $('main').classList.remove('held');
   trip.look();
   if (performance.now() - typed < 2500) $(`#${next} :is(h1,h2)`)?.focus({ preventScroll: true });
   typed = -1e9;
@@ -458,8 +536,9 @@ async function go(next, quick) {
   } catch (e) {
     if (!stage.rig) throw e; // nothing to drive: the plain page takes over
     console.error(e);
+    if (gear !== next) return; // the visitor has gone on
     if (gear === 'facts') board.out(false); // no robot, no sign: then the facts stand in the text
-    if (gear === 'experience') $('#steps').classList.add('flat'); // no robot: then all the cards lie open
+    STOPS[gear]?.pile?.list.classList.add('flat'); // no machine: then all the cards lie open
     return;
   }
   if (gear !== next) return;
@@ -600,7 +679,10 @@ const how = {
     s.setProperty('--oy', k.top + k.height / 2 - c.offsetTop + 'px');
   },
   tip() {
-    const [a, b] = TIPS[gear] || TIPS.keven;
+    const [a, b] =
+      (gear === 'projects' && TIPS[minis[cur].dataset.mini]) ||
+      TIPS[gear === 'skills' && crafts.at ? 'display' : gear] ||
+      TIPS.keven;
     $('#poke').replaceChildren(el('b', { textContent: a }), ' ' + b);
   },
   tune() {
@@ -728,9 +810,15 @@ enter.facts = async rig => {
 const PAGES = ['keven', 'facts', 'projects', 'experience', 'skills', 'contact', 'original'],
   driving = () => stage && gate && root.classList.contains('drive') && !root.classList.contains('leaving') && $('#leave').hidden,
   edge = dir => {
+    if (STOPS[gear]?.pile) return STOPS[gear].pile.seen(dir);
     const m = $('main'),
       few = PAGES.indexOf(gear) < 2 ? 64 : 0, // the first two pages: in a low window only their last button lies below the edge
       cue = small() && $('section.on .cue', m);
+    if (gear === 'projects') {
+      const c = minis[cur].getBoundingClientRect(),
+        b = m.getBoundingClientRect();
+      if (dir > 0 ? c.bottom - 6 <= b.bottom : c.top >= b.top - 4) return true; // the card is read: what lies around it does not matter
+    }
     if (dir < 0) return m.scrollTop <= (few || 1);
     if (cue && cue.getBoundingClientRect().bottom <= innerHeight + 10) return true; // on a phone: as soon as one can read what comes next
     return m.scrollTop + m.clientHeight >= m.scrollHeight - (few || 30); // a last line of margin is not worth a movement of its own
@@ -744,18 +832,21 @@ let rest = 0, // no second turn before this moment
 /* pages with more than one place to stop at: the robots on the belt, and the cards on the pile. at: where one is; n: how many there are */
 const STOPS = {
   projects: { at: () => cur, n: () => minis.length, go: i => pick(i), set: i => (cur = i) },
-  experience: { at: () => card, n: () => LAST, go: i => deal(i), set: i => lay(i) },
+  experience: { at: () => steps.at, n: () => steps.n, go: i => deal(i), set: i => steps.lay(i), pile: steps },
+  skills: { at: () => crafts.at, n: () => crafts.n, go: i => craft(i), set: i => crafts.lay(i), pile: crafts },
 };
 const next = (d, s = STOPS[gear]) => (s && s.at() + d >= 0 && s.at() + d < s.n() ? s.at() + d : -1);
-/* says whether it has turned. Going back is possible sooner than going on; sure: a button was pressed that says so */
-function turn(dir, sure) {
-  const now = performance.now();
+/* says whether it has turned. Going back is possible sooner than going on; sure: a button was pressed that says so;
+   finger: a swipe; at: when the hand moved, if that is not now */
+function turn(dir, sure, finger, at) {
+  const now = at ?? performance.now();
   if (now < (sure || dir === -went ? soon : rest) || !driving()) return false;
   if (next(dir) >= 0) {
-    rest = now + 620;
-    soon = now + 400;
+    /* the next card may come as soon as the hand asks again: a swipe is over when the finger is up, a notch of the wheel when it is silent */
+    rest = now + (finger ? 140 : 240);
+    soon = sure ? now + 400 : rest; // a key that is held down goes on in steps
     STOPS[gear].go(next(dir));
-    $('main').scrollTop = 0;
+    if (!STOPS[gear].pile) $('main').scrollTop = 0;
     went = dir;
     return true;
   }
@@ -819,7 +910,8 @@ function scrolling() {
         other = Math.sign(dy) !== dir;
       flow = flow * Math.exp(-pause / 90) + Math.abs(dy) / 90;
       /* the glide of a trackpad only dies away: if it grows again, or does not die, the hand has pushed again */
-      const push = now > rest && (flow > 2 * soft + 0.4 || (spent && now - since > 900 && flow > 0.6 * peak));
+      const push =
+        now > Math.max(rest, since + 480) && (flow > 2 * soft + 0.4 || (spent && now - since > 900 && flow > 0.6 * peak));
       if (pause > 260 || other || push) {
         dir = Math.sign(dy);
         armed = edge(dir);
@@ -848,7 +940,7 @@ function scrolling() {
       }
       sum += Math.abs(dy);
       /* a hand that still pushes when the facts stand there may go on, the last breath of a flick may not */
-      if (sum > 45 && (!early || flow > 0.5 * peak) && turn(dir)) {
+      if (sum > 45 && (!early || flow > 0.5 * peak) && turn(dir, false, false, now)) {
         armed = false;
         spent = true;
         since = now;
@@ -861,6 +953,11 @@ function scrolling() {
     { passive: false },
   );
   let q = null;
+  /* a held pile gives way a little under the finger, and springs back */
+  const give = px => {
+    const l = STOPS[gear]?.pile?.list;
+    if (l) l.style.transform = px ? `translateY(${px.toFixed(1)}px)` : '';
+  };
   addEventListener(
     'touchstart',
     e => {
@@ -868,7 +965,16 @@ function scrolling() {
       if (stage) stage.pull = 0;
       if (!driving() || e.touches.length > 1 || gate.drag || e.target.closest?.('#rear,#how,input')) return; // on the plate of the stick a swipe counts, on its ball it moves the stick
       const a = e.touches[0];
-      q = { x: a.clientX, y: a.clientY, up: edge(-1), down: edge(1), s: m.scrollTop, z: slid(), over: !m.contains(e.target) };
+      q = {
+        x: a.clientX,
+        y: a.clientY,
+        up: edge(-1),
+        down: edge(1),
+        s: m.scrollTop,
+        z: slid(),
+        over: !m.contains(e.target),
+        held: m.classList.contains('held'),
+      };
     },
     { passive: true },
   );
@@ -877,7 +983,8 @@ function scrolling() {
     e => {
       if (!q) return;
       const dy = q.y - e.touches[0].clientY;
-      if (q.over) m.scrollTop = q.s + dy;
+      if (q.held) still() || give(-20 * Math.tanh(dy / 150));
+      else if (q.over) m.scrollTop = q.s + dy;
       pull(Math.sign(dy), (dy > 0 ? q.down : q.up) ? (Math.abs(dy) - 10) / 150 : 0);
     },
     { passive: true },
@@ -885,6 +992,7 @@ function scrolling() {
   addEventListener(
     'touchcancel',
     () => {
+      if (q) give(0);
       q = null;
       if (stage) stage.pull = 0;
     },
@@ -895,10 +1003,12 @@ function scrolling() {
     e => {
       if (!q) return;
       stage.pull = 0;
+      give(0);
       const a = e.changedTouches[0],
         dy = q.y - a.clientY,
         far = Math.abs(dy) > 52 && Math.abs(dy) > 1.4 * Math.abs(q.x - a.clientX);
-      if (far && (dy > 0 ? q.down : q.up) && Math.abs(slid() - q.z) < 4) turn(Math.sign(dy)); // enlarged, the picture moves first
+      /* enlarged, the picture moves first. And what is left of the swing must not move the next text */
+      if (far && (dy > 0 ? q.down : q.up) && Math.abs(slid() - q.z) < 4 && turn(Math.sign(dy), false, true)) freeze();
       q = null;
     },
     { passive: true },
@@ -924,10 +1034,10 @@ const cues = PAGES.slice(0, -1).map(g => {
   return b;
 });
 function say() {
-  const names = { projects: minis[cur + 1]?.querySelector('h3'), experience: steps[card + 1]?.querySelector('b') };
   cues.forEach((b, i) => {
-    const name = names[PAGES[i]];
-    b.lastChild.textContent = name ? 'Scroll on: ' + name.textContent : CUES[PAGES[i]];
+    const g = PAGES[i],
+      name = g === 'projects' ? minis[cur + 1]?.querySelector('h3') : STOPS[g]?.pile.heads[STOPS[g].at() + 1]?.querySelector('b');
+    b.lastChild.textContent = name ? 'Scroll on: ' + name.textContent : CUES[g];
   });
   trip.look();
 }
@@ -994,7 +1104,8 @@ addEventListener(
   },
   { passive: true },
 );
-lay(0);
+steps.lay(0);
+crafts.lay(0);
 
 /* ---------- 1: the projects ---------- */
 const LABELS = {
@@ -1030,6 +1141,7 @@ async function pick(i) {
   say();
   $$('#line button').forEach((b, k) => b.setAttribute('aria-current', k === cur));
   take(false);
+  how.tip();
   const rig = await stage.get('projects');
   if (gear !== 'projects') return;
   if (was !== cur) sound.click();
@@ -1154,26 +1266,23 @@ $('#dfs').onclick = () => solver.go('dfs');
 $('#hill').onclick = () => solver.go('hill');
 
 /* ---------- 2: experience. Five cards on a pile, and with each of them the robot gets its next parts ---------- */
-function lay(n) {
-  card = n;
-  steps.forEach((b, i) => {
-    const on = i === n,
-      li = b.parentElement;
-    b.setAttribute('aria-expanded', on);
-    if (on) b.setAttribute('aria-current', 'step');
-    else b.removeAttribute('aria-current');
-    li.classList.toggle('open', on);
-    li.style.setProperty('--deep', Math.max(0, n - i)); // how many cards lie on it
-  });
-  say();
+/* the machine of a pile. If its file did not come when the page was opened, but is there now, the page starts once more, with it */
+async function crew(name, pile) {
+  const here = gear,
+    rig = await stage?.get(name).catch(() => null);
+  if (!rig || gear !== here) return null;
+  if (!pile.flat) return rig;
+  go(gear, true).catch(console.error);
+  return null;
 }
-const near = () => (card + 1 < LAST ? 's' + (card + 1) : 'main'); // the camera comes closer while there is little to see
+const near = () => (steps.at + 1 < steps.n ? 's' + (steps.at + 1) : 'main'); // the camera comes closer while there is little to see
 let hello = 0;
 async function deal(n) {
-  const was = card;
-  lay(n);
-  const rig = await stage.get('robot');
-  if (card !== n || gear !== 'experience') return;
+  const was = steps.at;
+  steps.lay(n);
+  steps.keep();
+  const rig = await crew('robot', steps);
+  if (!rig || steps.at !== n || gear !== 'experience') return;
   rig.step(n + 1);
   stage.view(near());
   if (was !== n) sound.snap(n + 1);
@@ -1181,63 +1290,87 @@ async function deal(n) {
 }
 /* complete, it says hello */
 const greet = rig => {
+  const done = () => gear === 'experience' && steps.at === steps.n - 1;
   clearTimeout(hello);
-  if (card === LAST - 1 && !still()) hello = setTimeout(() => gear === 'experience' && card === LAST - 1 && rig.wave(), 1500);
+  if (done() && !still()) hello = setTimeout(() => done() && rig.wave(), 1500);
 };
-steps.forEach(
-  (b, i) =>
-    (b.onclick = () => {
-      if (!stage) return;
-      deal(i);
-      if (small()) $('main').scrollTop = 0; // so that the head of the card is in sight
-    }),
-);
 before.experience = async () => {
   const rig = await stage.get('robot');
-  $('#steps').classList.remove('flat');
-  rig.step(card + 1, true);
+  steps.list.classList.remove('flat');
+  rig.step(steps.at + 1, true);
 };
 enter.experience = rig => {
   stage.view(near());
+  steps.keep();
   greet(rig);
 };
 leave.experience = () => clearTimeout(hello);
 
-/* ---------- 3: skills ---------- */
-const WHEELS = $$('#list li').map(li => $$('b, span', li).map(e => e.textContent)); // name, and where it was used
-const wheelBtns = WHEELS.map(([name], i) =>
-  el('button', { type: 'button', textContent: name, ariaPressed: 'false', onclick: () => pull(i) }),
-);
+/* ---------- 3: skills. The same pile: the first card has the train, and with the others the controller changes its subject ---------- */
+const WHEELS = $$('#list li').map(li => $$('b, span', li).map(e => e.textContent)), // name, and where it was used
+  COG =
+    'M12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2zM12 2.6v3M12 18.4v3M2.6 12h3M18.4 12h3M5.4 5.4l2.1 2.1M16.5 16.5l2.1 2.1M18.6 5.4l-2.1 2.1M7.5 16.5l-2.1 2.1',
+  wheelBtns = WHEELS.map(([name], i) =>
+    el('button', { type: 'button', ariaPressed: 'false', onclick: () => pull(i) }, drawing(COG), name),
+  );
 $('#wheels').append(...wheelBtns.map(b => el('li', {}, b)));
+const fit = (...words) => $('#fitted').replaceChildren(...words);
 /* pulling a wheel: the camera steps round to the side, so that it can be seen coming out */
 async function pull(i) {
-  const rig = await stage.get('skills'),
-    out = rig.pulled === i ? -1 : i;
+  const [name, where] = WHEELS[i];
+  if (crafts.flat) fit(el('b', { textContent: name }), where); // no machine: then at least the words
+  const rig = await crew('skills', crafts);
+  if (!rig || crafts.at) return; // pressed while its card was already closing
+  const out = rig.pulled === i ? -1 : i;
   rig.pull(out);
   stage.view(out < 0 ? 'main' : 'out');
   sound.click();
   wheelBtns.forEach((b, k) => b.setAttribute('aria-pressed', k === out));
-  const [name, where] = WHEELS[i];
-  $('#fitted').replaceChildren(
-    ...(out < 0 ? ['Back in its place, and the bell rings again.'] : [el('b', { textContent: name }), where]),
-  );
-  $('#fitted').scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+  out < 0 ? fit('Back in its place, and the bell rings again.') : fit(el('b', { textContent: name }), where);
+  alone(rig);
+  $('#fitted').scrollIntoView({ block: 'nearest' }); // the wheels stay where the finger is, if the answer can be read there
 }
-enter.skills = rig => {
-  if (rig.pulled >= 0) stage.view('out'); // a wheel is still out
-  rig.onStrike = () => gear === 'skills' && sound.bell();
-  /* on a phone, whichever way it is held, the labels would lie on each other */
-  if (innerWidth >= 560 && !low())
-    tags(
-      WHEELS.map(([name], i) => ({ at: rig.anchors['g' + i], text: name, on: true, down: rig.under[i], click: () => pull(i) })),
-    );
-};
-leave.skills = async () => {
-  const rig = await stage.get('skills');
+/* with a wheel out only its own name is left: the others would hang on the wrong wheels */
+const alone = rig => pins.forEach((p, i) => p.text && p.e.classList.toggle('away', rig.pulled >= 0 && i !== rig.pulled));
+/* every wheel back in its place */
+const whole = rig => {
   if (rig.pulled >= 0) rig.pull(-1);
   wheelBtns.forEach(b => b.setAttribute('aria-pressed', false));
-  $('#fitted').textContent = 'Pick a wheel to see where I have used it.';
+  fit('Pick a wheel to see where I have used it.');
 };
+async function craft(n) {
+  const was = crafts.at;
+  crafts.lay(n);
+  crafts.keep();
+  const rig = await crew('skills', crafts);
+  if (!rig || crafts.at !== n || gear !== 'skills') return;
+  if (was !== n) sound.snap(n + 1);
+  subject(rig);
+}
+function subject(rig) {
+  const n = crafts.at;
+  if (n) whole(rig);
+  rig.tell(n);
+  how.tip();
+  stage.view(n ? (innerWidth < 980 ? 'desk' : 'turn') : rig.pulled >= 0 ? 'out' : 'main');
+  /* the names hang on the wheels while the card about them lies open. On a phone, whichever way it is held, they would lie on each other */
+  tags(
+    n || innerWidth < 560 || low() || (innerWidth < 980 && innerHeight < 800)
+      ? []
+      : WHEELS.map(([name], i) => ({ at: rig.anchors['g' + i], text: name, on: true, down: rig.under[i], click: () => pull(i) })),
+  );
+  alone(rig);
+}
+before.skills = async () => {
+  await stage.get('skills');
+  crafts.list.classList.remove('flat');
+};
+enter.skills = rig => {
+  rig.onStrike = () => gear === 'skills' && sound.bell();
+  crafts.keep();
+  subject(rig);
+};
+leave.skills = async () => whole(await stage.get('skills'));
 
 /* ---------- 4: contact ---------- */
 leave.contact = async () => (await stage.get('keys')).paper(0);
@@ -1693,6 +1826,19 @@ if (gl) {
     hands();
     scrolling();
     addEventListener('resize', layout);
+    /* a phone is turned, or a window pulled: the open card of a pile stays in sight, and camera and names suit the new size */
+    let size = [innerWidth, innerHeight],
+      pause = 0;
+    addEventListener('resize', () => {
+      clearTimeout(pause);
+      pause = setTimeout(() => {
+        if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 120) return; // only the bars of the browser came or went
+        size = [innerWidth, innerHeight];
+        if (onSheet()) return;
+        STOPS[gear]?.pile?.keep();
+        if (gear === 'skills') stage.get('skills').then(rig => gear === 'skills' && subject(rig));
+      }, 160);
+    });
     /* reading: the stick shrinks out of the way, and only comes back when it is touched or the gear changes */
     $('main').addEventListener(
       'scroll',

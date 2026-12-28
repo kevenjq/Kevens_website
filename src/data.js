@@ -18,8 +18,10 @@ export const TIPS = {
   keven: ['Poke a letter', 'and it jumps'],
   facts: ['Tap the robot', 'and it waves'],
   projects: ['Tap the robot', 'to see what it does'],
+  car: ['Steer the car', 'with the arrow keys or your finger'],
   experience: ['Tap the robot', 'and it waves'],
   skills: ['Tap a name', 'and its wheel comes out'],
+  display: ['Watch the display', 'because it follows the open card'],
   contact: ['Press a key', 'and its link opens'],
   original: ['Scroll in the frame', 'because it still runs'],
 };

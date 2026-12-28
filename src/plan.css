@@ -227,8 +227,9 @@ html:not(.drive) {
     border: 0;
     padding: 0;
   }
-  & .made li + li::before {
-    content: ' · ';
+  /* the dot stays with the word before it, so that no line begins with one */
+  & .made li:not(:last-child)::after {
+    content: '\00a0· ';
   }
   & #projects .links {
     margin: 0;
@@ -315,22 +316,50 @@ html:not(.drive) {
     border-top: var(--line) solid var(--ink);
     margin-bottom: 10px;
   }
+  & #crafts {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 6px 26px;
+  }
+  & .kinds > div {
+    margin-bottom: 0.35em;
+  }
+  & .kinds :is(dt, dd, .made) {
+    display: inline;
+  }
+  & .kinds .made {
+    font: inherit;
+  }
+  & .kinds .own span {
+    font-weight: inherit;
+  }
+  & .kinds .own span::before {
+    content: '(';
+  }
+  & .kinds .own span::after {
+    content: ')';
+  }
   & .certs li {
-    border-top: 0;
     padding: 0.14em 0;
   }
   & .certs span {
+    display: block;
     opacity: 0.85;
     font-weight: 500;
   }
   /* how well a language is spoken: seven marks from the first words to a mother tongue */
   & .scale {
-    list-style: none;
     padding: 0;
+  }
+  & .scale b {
+    font: inherit;
+    font-weight: 700;
   }
   & .scale li {
     display: grid;
-    grid-template-columns: 6em 4em 1fr;
+    grid-template-columns: 5em 3.4em 1fr;
     align-items: center;
     padding: 3px 0;
   }
@@ -509,6 +538,7 @@ html:not(.drive) {
 
 @media (max-width: 979px) {
   html.sheet {
+    scroll-padding-bottom: 74px; /* what has the focus does not hide behind the bar at the foot */
     & #sheets {
       padding-right: 68px;
     }
@@ -564,6 +594,9 @@ html:not(.drive) {
     & .list {
       columns: 2;
       column-gap: 24px;
+    }
+    & #crafts {
+      grid-template-columns: 1fr 1fr;
     }
     & .list li {
       break-inside: avoid;
@@ -746,7 +779,7 @@ html:not(.drive) {
     }
 
     & #skills {
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: 1fr 1fr;
       grid-template-rows: auto auto auto 1fr;
       column-gap: 26px;
     }
@@ -754,11 +787,11 @@ html:not(.drive) {
       grid-column: 1 / -1;
     }
     & #skills > .fig {
-      grid-column: 1 / 4;
+      grid-column: 1;
       align-self: center;
     }
     & #skills > .list {
-      grid-column: 4 / -1;
+      grid-column: 2;
       margin-bottom: 22px;
     }
     & .list li {
@@ -771,8 +804,9 @@ html:not(.drive) {
       grid-row: auto;
       margin: 0;
     }
-    & #skills > .group {
-      grid-column: span 2;
+    & #crafts {
+      grid-column: 1 / -1;
+      grid-template-columns: 1.12fr 1fr 0.9fr 1.5fr;
     }
 
     & #contact {
@@ -792,6 +826,21 @@ html:not(.drive) {
     & .reach {
       align-self: end;
       margin-top: 8vh;
+    }
+  }
+}
+/* small laptops: the words of sheet D get more of the width, and below them four columns would be too narrow */
+@media (min-width: 980px) and (max-width: 1399px) {
+  html:not(.drive) {
+    & #skills {
+      grid-template-columns: 0.82fr 1.18fr;
+    }
+  }
+}
+@media (min-width: 980px) and (max-width: 1199px) {
+  html:not(.drive) {
+    & #crafts {
+      grid-template-columns: 1fr 1fr;
     }
   }
 }
@@ -929,6 +978,7 @@ html:not(.drive) {
     --ground: #fff !important;
     --ink: #14110f;
     --white: #fff;
+    --fine: rgb(20 17 15 / 0.35);
     background: none;
     print-color-adjust: exact;
     & .fig img:not(.color),
@@ -944,7 +994,7 @@ html:not(.drive) {
     }
     & main {
       display: block;
-      padding: 0;
+      padding: 0 3px 0 0; /* or the frame loses its right line */
       zoom: 0.8;
     }
     & :is(#projects, #experience, #skills, #contact) {
@@ -969,6 +1019,19 @@ html:not(.drive) {
     }
     & #projects h3 {
       font-size: 16.5px;
+    }
+  }
+}
+/* colours of the reader's own: the white drawings keep their blue, and the bars their marks */
+@media (forced-colors: active) {
+  html:not(.drive) {
+    & :is(.fig img:not(.color), .plan) {
+      forced-color-adjust: none;
+      background: #1d4fb0;
+    }
+    & .scale i {
+      forced-color-adjust: none;
+      background-color: #1d4fb0;
     }
   }
 }
