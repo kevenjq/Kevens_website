@@ -1,8 +1,8 @@
 # How to write a song for the band
 
-One hour of original background music for a portfolio site, a playful world of robots built from construction-kit parts. The wish: a real band with
-bass, guitar and drums, Em and Am on the guitar, a constant bass, and the mood of an adventure game's menu: melodic, warm, a little heroic, a little wistful,
-with a chip lead. It plays quietly behind a page for a long time: memorable, never annoying. ORIGINAL ONLY: never quote or imitate a tune you know.
+The music plays quietly behind the page for a long time, so it should be memorable and never annoying: a real band with bass, guitar and drums, Em and Am on
+the guitar, a constant bass, and the mood of an adventure game's menu, melodic, warm, a little heroic, a little wistful, with a chip lead. Every tune is
+original.
 
 Everything is at 168 beats a minute in 4/4 (with the half-time grooves it feels like a calm 84). A song is a Python file `songs/NN_name.py` with one dict `SONG`.
 It has exactly 13 sections of 16 bars (22.86 s each, about 5 minutes).
@@ -48,7 +48,7 @@ SONG = {
     ],
 }
 ```
-Chords: Em Am C D G F E Dm Bm B7 Em7 Am7 Cadd9 Asus2 Dsus2 Dsus4 Em9 Fmaj7 (open guitar shapes). The BASS is not yours to write: it plays the root in steady eighths from the first bar to the last bar of the hour. That is the wish.
+Chords: Em Am C D G F E Dm Bm B7 Em7 Am7 Cadd9 Asus2 Dsus2 Dsus4 Em9 Fmaj7 (open guitar shapes). The bass is not part of a sheet: it plays the root in steady eighths from the first bar to the last bar of the hour.
 
 ## What makes it good
 - At least 60% of all bars are Em or Am (Em7, Em9, Am7 count). The other chords are the spice. The home key is E minor or A minor. Use F only when A minor is home, B7 and D only when E minor is home.

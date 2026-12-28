@@ -3,7 +3,7 @@ import { Stage } from './stage.js';
 import { Gate, GEARS } from './gate.js';
 import { Sound } from './sound.js';
 import { detail } from './parts.js';
-import { WHEELS, LINE, TIPS, CUES, SONGS } from './data.js';
+import { WHEELS, LINE, TIPS, CUES } from './data.js';
 import glyphs from './shapes/glyphs.json';
 import icons from './shapes/icons.json';
 
@@ -41,6 +41,8 @@ let gl = (() => {
     return false;
   }
 })();
+const title = document.title;
+if (!gl) $('#spec').hidden = true; // there is no other page to change to
 let gear = null,
   stage = null,
   gate = null;
@@ -51,9 +53,11 @@ $('#spec').onclick = () => {
   root.classList.toggle('drive', !on && gl);
   $('#spec').setAttribute('aria-pressed', on);
   $('#spec span').textContent = on ? 'Machine' : 'Blueprints';
+  $('#spec').title = on ? 'Back to the machine' : 'Everything on one plain page';
   scrollTo(0, 0);
   board.out(!on && gl);
   if (on) {
+    steps.forEach(b => b.setAttribute('aria-expanded', true)); // here all of them are open
     tags();
     how.close();
     rear.away();
@@ -271,7 +275,7 @@ async function go(next, quick) {
   gear = next;
   tags();
   how.tip();
-  document.title = GEARS[next].n ? `${GEARS[next].n}, Keven Quevedo` : 'Keven Quevedo portfolio';
+  document.title = GEARS[next].n ? `${GEARS[next].n}, Keven Quevedo` : title;
   root.classList.toggle('reverse', next === 'original');
   $$('main>section').forEach(s => {
     const on = s.id === next;
@@ -294,7 +298,7 @@ async function go(next, quick) {
   if (prev && !quick) {
     sound.clunk();
     navigator.vibrate?.(12);
-    root.classList.add('shifting');
+    if (!still()) root.classList.add('shifting');
     setTimeout(() => root.classList.remove('shifting'), 230);
   }
   /* the old machine stays where it is until the new one is there */
@@ -305,6 +309,7 @@ async function go(next, quick) {
     if (!stage.rig) throw e; // nothing to drive: the plain page takes over
     console.error(e);
     if (gear === 'facts') board.out(false); // no robot, no sign: then the facts stand in the text
+    if (gear === 'experience') steps.forEach(b => b.parentElement.classList.add('open'));
     return;
   }
   if (gear !== next) return;
@@ -340,7 +345,7 @@ leave.keven = () => {
 
 /* ---------- how it works: a yellow card, and the button it folds into ----------
    It opens by itself once, on the first page. After that the button brings it back, on every page */
-const brief = () => innerWidth < 1200 || innerHeight < 760; // no room for the long card beside his name and the headline
+const brief = () => innerWidth < 1200 || innerHeight < 760; // no room for the long card beside the name and the headline
 const how = {
   box: $('#how'),
   knob: $('#info'),
@@ -401,7 +406,7 @@ const how = {
     this.knob.setAttribute('aria-expanded', false);
     if (line) tags();
   },
-  /* it grows out of the button and folds back into it. The one that opens by itself keeps clear of the letters of his name,
+  /* it grows out of the button and folds back into it. The one that opens by itself keeps clear of the letters of the name,
      and of the words beside them where the window is low */
   place() {
     const c = this.box,
@@ -621,7 +626,9 @@ function scrolling() {
   addEventListener(
     'wheel',
     e => {
-      if (!driving() || e.ctrlKey || zoomed() || e.target.closest?.('dialog,#rear')) return;
+      if (!driving() || e.ctrlKey || zoomed() || e.target.closest?.('#rear')) return;
+      const card = e.target.closest?.('#how');
+      if (card?.scrollHeight > card?.clientHeight) return; // a card that is longer than the window scrolls itself
       const dy = e.deltaY * (e.deltaMode === 1 ? 34 : e.deltaMode === 2 ? innerHeight : 1),
         now = e.timeStamp; // when the hand moved, not when this computer found time for it
       if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
@@ -677,7 +684,7 @@ function scrolling() {
     e => {
       q = null;
       if (stage) stage.pull = 0;
-      if (!driving() || e.touches.length > 1 || gate.drag || e.target.closest?.('dialog,#rear,#how,input')) return; // on the plate of the stick a swipe counts, on its ball it moves the stick
+      if (!driving() || e.touches.length > 1 || gate.drag || e.target.closest?.('#rear,#how,input')) return; // on the plate of the stick a swipe counts, on its ball it moves the stick
       const a = e.touches[0];
       q = { x: a.clientX, y: a.clientY, up: edge(-1), down: edge(1), s: m.scrollTop, z: slid(), over: !m.contains(e.target) };
     },
@@ -821,6 +828,7 @@ $('#apart').onclick = () => {
   take($('#apart').getAttribute('aria-pressed') !== 'true');
   sound.snap(3);
 };
+before.projects = () => minis.forEach((m, k) => m.classList.toggle('on', k === cur)); // the words do not wait for the machine
 let wall = 0;
 enter.projects = () => {
   wall = setTimeout(() => root.classList.add('walled'), still() ? 0 : 420);
@@ -878,7 +886,7 @@ const solver = {
         out.textContent =
           kind === 'dfs'
             ? `${s.tried} squares tried, ${s.backs} times backed out.`
-            : `${s.moves} moves, ${s.restarts} fresh starts, ${s.left ?? 0} attacks left.`;
+            : `${s.moves} moves, ${s.restarts} fresh start${s.restarts === 1 ? '' : 's'}, ${s.left ?? 0} attack${s.left === 1 ? '' : 's'} left.`;
         if (s.move) sound.snap(s.row || 0);
         await wait(s.move === 'start' ? pace * 2 : pace);
       }
@@ -905,6 +913,7 @@ const step = (rig, n) => {
   steps.forEach((b, i) => {
     const on = i === n - 1;
     on ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
+    b.setAttribute('aria-expanded', on);
     b.parentElement.classList.toggle('open', on);
   });
   rig.step(n);
@@ -915,6 +924,7 @@ const show = n => steps[n - 1].parentElement.scrollIntoView({ block: 'nearest', 
 steps.forEach(
   (b, i) =>
     (b.onclick = async () => {
+      if (!stage) return;
       build++;
       step(await stage.get('robot'), i + 1);
       setTimeout(() => show(i + 1), 380);
@@ -1027,7 +1037,7 @@ $('#copy').onclick = () => {
   sound.click();
 };
 
-/* ---------- R: his first homepage ---------- */
+/* ---------- R: my first homepage ---------- */
 const rear = {
   box: $('#rear'),
   frame: $('#old'),
@@ -1327,10 +1337,6 @@ $('#skip').onclick = () => {
   sound.click();
   sound.music?.skip();
 };
-if (!SONGS.length) {
-  $('#tune').parentElement.remove(); // nothing to play yet: only the noises of the machine
-  $('#sound span').textContent = 'Sound';
-}
 
 /* ---------- paper gets the plain page ---------- */
 let paper = false;
@@ -1344,6 +1350,13 @@ addEventListener('afterprint', () => {
 });
 
 /* ---------- start ---------- */
+/* a new version is online: its files have other names, and the old ones are gone. Then the page is fetched again */
+addEventListener('vite:preloadError', async () => {
+  const page = await fetch(location.pathname, { cache: 'no-store' })
+    .then(r => r.text())
+    .catch(() => '');
+  if (page.includes('assets/index-') && !page.includes(import.meta.url.split('/').pop())) location.reload();
+});
 if (gl) {
   detail.k = Math.min(innerWidth, innerHeight) < 560 ? 0.7 : 1;
   const fonts = Promise.race([
@@ -1376,7 +1389,6 @@ if (gl) {
     layout();
     hands();
     scrolling();
-    say();
     addEventListener('resize', layout);
     /* reading: the stick shrinks out of the way, and only comes back when it is touched or the gear changes */
     $('main').addEventListener(
@@ -1410,6 +1422,8 @@ if (gl) {
   const plain = e => {
     console.error(e);
     gl = false;
+    $('#spec').hidden = true;
+    stage?.r.setAnimationLoop(null);
     root.classList.remove('drive');
     board.out(false);
   };

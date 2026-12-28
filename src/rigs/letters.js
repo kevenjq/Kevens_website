@@ -1,4 +1,4 @@
-/* Neutral: his name built from beams. A motor turns a train of wheels; every big wheel lifts one letter with a rod.
+/* Neutral: my name built from beams. A motor turns a train of wheels; every big wheel lifts one letter with a rod.
    Everything follows from one angle: th is the angle of the five wheels with 24 teeth.
    The letters rise in a wave, and juggle with it: each one throws a ball to the next at the moment it rises fastest.
    The last one throws it over its shoulder onto a track behind the machine. There it rolls back into a cup, and a servo throws it to the first. */

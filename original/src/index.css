@@ -328,3 +328,11 @@ p {
     font-family: "Cousine", monospace;
     font-weight: 600;
 }
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+    }
+}

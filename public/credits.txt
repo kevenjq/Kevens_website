@@ -1,6 +1,6 @@
 What this site is made with
 
-The machines, the drawings and the music were made for this site.
+The machines and the music were made for this site, and so were its drawings, except for the four symbols on the contact keys.
 
 The music is played by two sets of free instruments, both under the MIT licence below:
   Fluid (R3) GM. Copyright (c) 2000-2002, 2008 Frank Wen
@@ -11,20 +11,39 @@ The music is played by two sets of free instruments, both under the MIT licence 
   The chip voices, the pads and the amplifier are made by a program written for this site.
   The song sheets and that program: https://github.com/kevenjq/Kevens_website/tree/main/music
 
-The 3D drawing uses three.js, MIT licence.
+The 3D drawing uses three.js, MIT licence below.
   Copyright (c) 2010-2026 Three.js Authors
 
-The letters, both under the SIL Open Font License 1.1 (https://scripts.sil.org/OFL):
+The symbols on the contact keys, and those on the first homepage, are Bootstrap Icons, MIT licence below.
+  Copyright (c) 2019-2024 The Bootstrap Authors
+
+The letters come under the SIL Open Font License 1.1, whose text is in licences/ofl-1.1.txt:
   Anybody. Copyright 2020 The Anybody Project Authors (https://github.com/Etcetera-Type-Co/Anybody)
   Instrument Sans. Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
-
-The first homepage has letters of its own, under the same licence:
+and on the first homepage:
   Barrio. Copyright 2016 The Barrio Project Authors
   BBH Bartle. Copyright 2025 The BBH Project Authors (https://github.com/Studio-DRAMA/BBH)
   Cousine. Copyright 2026 The Cousine Project Authors (https://github.com/googlefonts/cousine)
   DynaPuff. Copyright 2021 The DynaPuff Project Authors (https://github.com/googlefonts/dynapuff)
-  Gabriela. Copyright 2013 The Gabriela Project Authors (https://github.com/etunni/Gabriela)
-  Macondo. Copyright 1997-2011 John Vargas Beltran
+  Gabriela. Copyright 2013 The Gabriela Project Authors (https://github.com/etunni/Gabriela), with Reserved Font Name "Gabriela"
+  Macondo. Copyright (c) 1997-2011 John Vargas Beltran (www.johnvargasbeltran.com), with Reserved Font Name Macondo
+
+The first homepage also contains, under the MIT licence below:
+  React, React DOM, Scheduler, use-sync-external-store. Copyright (c) Meta Platforms, Inc. and affiliates
+  React Router. Copyright (c) React Training LLC 2015-2019, Remix Software Inc. 2020-2021, Shopify Inc. 2022-2023
+  Redux, React Redux. Copyright (c) 2015-present Dan Abramov
+  styled-components. Copyright (c) 2016-present Glen Maddern and Maximilian Stoiber
+  Stylis. Copyright (c) 2016-present Sultan Tarimo
+  Framer Motion. Copyright (c) 2018 Framer B.V.
+  Motion. Copyright (c) 2024 Motion B.V.
+  Lenis. Copyright (c) 2024 darkroom.engineering
+  css-box-model, tiny-invariant, raf-schd. Copyright (c) 2018-2021 Alex Reardon
+  Babel runtime. Copyright (c) 2014-present Sebastian McKenzie and other contributors
+  Tailwind CSS. Copyright (c) Tailwind Labs, Inc.
+under the Apache License 2.0, whose text is in licences/apache-2.0.txt:
+  @hello-pangea/dnd. Copyright 2021 Gabriel Santerre
+and under its own standard licence (https://gsap.com/standard-license):
+  GSAP. Copyright 2008-2025, GreenSock. All rights reserved
 
 
 The MIT licence

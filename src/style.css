@@ -141,10 +141,6 @@ button[aria-pressed='true']:not(.tools button) {
   transform: translateY(4px);
   box-shadow: 0 1px 0 var(--ink);
 }
-button:disabled {
-  background: #8d8a86;
-  cursor: default;
-}
 input[type='range'] {
   appearance: none;
   -webkit-appearance: none;
@@ -643,7 +639,7 @@ html.drive body {
     transform: translateY(26px);
   }
 }
-/* the engine already says his name in letters as tall as the page */
+/* the engine already says my name in letters as tall as the page */
 .drive #keven h1 {
   position: absolute;
   width: 1px;
@@ -753,12 +749,6 @@ html.drive body {
 }
 .i-k {
   fill: #2a2a30;
-}
-.i-y {
-  fill: #e0b27a;
-}
-.i-o {
-  fill: #c6945a;
 }
 .i-b {
   fill: #c2cad2;

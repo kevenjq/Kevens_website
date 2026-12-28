@@ -13,7 +13,7 @@ export const LINE = {
 /* the seven wheels of the train, and where each was used */
 export const WHEELS = [
   ['HTML and CSS', 'In every web project here, from the first practice website in 2022 to this one.'],
-  ['TypeScript', 'On the front end of my own website since its first version.'],
+  ['TypeScript', 'My first homepage is written in it. It still runs here, in reverse gear.'],
   ['React', 'Front-end features at Juvigo, and my first homepage.'],
   ['REST', 'At Juvigo, on both ends of the line.'],
   ['Java', 'Back-end endpoints at Juvigo, and a card game at university.'],

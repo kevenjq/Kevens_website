@@ -1,5 +1,5 @@
 /* The robot kit: beams with holes, pins, cross axles, gears, motors, a controller, sensors, tyres, balls.
-   The kind of parts Keven built robots from as a kid, drawn here from scratch: no logos, no names, no copied part.
+   The kind of parts I built robots from as a kid, drawn here from scratch: no logos, no names, no copied part.
    Everything sits on one grid: from one hole to the next is p. Layers of beams are p apart too. */
 import * as T from 'three';
 import { Body, SLOT as S, place, print } from './ink.js';

@@ -53,7 +53,6 @@ def check(path, others=()):
                 bad.append(f'melody {name}: {wide} leaps wider than a fifth')
             if sum(x <= 2 for x in leaps) < 0.45 * len(leaps):
                 note.append(f'melody {name}: only {100 * sum(x <= 2 for x in leaps) // len(leaps)}% of its moves are steps')
-            sum(d for _, d, _ in notes) / (16 * len(bars))
             quiet = sum(
                 1 for b in text.split('|') if any((w.startswith('r:') and float(w[2:]) >= 2) or float(w.split(':')[1]) >= 4 for w in b.split())
             )

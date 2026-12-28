@@ -23,8 +23,8 @@ export class Sound {
       out = (this.out = c.createGain());
     out.gain.value = 0.5;
     out.connect(c.destination);
-    if (SONGS.length) this.music = new Music(c, out, { songs: SONGS, file: i => `music/${String(i + 1).padStart(3, '0')}.mp3` });
-    if (this.music) this.music.onsong = s => this.onsong?.(s);
+    this.music = new Music(c, out, { songs: SONGS, file: i => `music/${String(i + 1).padStart(3, '0')}.mp3` });
+    this.music.onsong = s => this.onsong?.(s);
     const n = (this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate)),
       d = n.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -138,11 +138,5 @@ export class Sound {
       [4.2, 0.06, 0.5],
     ].forEach(([k, v, d]) => this.#tone(784 * k, d, v * 0.6));
     this.#hit(3800, 4, 0.03, 0.2);
-  }
-  riffle(sec = 1.1) {
-    for (let i = 0, t = 0; t < sec; i++) {
-      this.#hit(3100, 5, 0.018, 0.13, t);
-      t += 0.018 + 0.075 * (t / sec) ** 2;
-    }
   }
 }

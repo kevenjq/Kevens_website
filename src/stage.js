@@ -33,8 +33,8 @@ export class Stage {
     this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.sc = new T.Scene();
     ground(this.sc);
+    paint({ ground: '#79bfff' }, true); // until the first machine is there; without it these frames are black
     this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 160);
-    this.ratio = Math.min(2, devicePixelRatio || 1);
     this.slow = 0;
     this.size();
     this.last = performance.now();
@@ -47,6 +47,7 @@ export class Stage {
   size() {
     const w = innerWidth,
       h = innerHeight;
+    if (this.fine !== devicePixelRatio) this.ratio = Math.min(2, (this.fine = devicePixelRatio) || 1); // another screen, or the page was enlarged
     this.r.setPixelRatio(this.ratio);
     this.r.setSize(w, h, false);
     this.r.getDrawingBufferSize(U.uRes.value);
@@ -311,7 +312,7 @@ export class Stage {
   /* keep the pace: if frames are slow for a while, draw fewer pixels */
   #pace(dt) {
     if (this.fixed || dt > 0.5) return;
-    this.slow = lerp(this.slow, dt > 0.03 ? 1 : 0, 0.03);
+    this.slow = lerp(this.slow, dt > 0.04 ? 1 : 0, 0.03);
     if (this.slow > 0.8 && this.ratio > 1) {
       this.ratio = Math.max(1, this.ratio - 0.35);
       this.slow = 0;

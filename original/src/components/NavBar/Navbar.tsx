@@ -141,12 +141,13 @@ const Navbar = () => {
         <Nav>
           <div className="px-2 w-fit h-fit flex justify-center items-center">
             <a href="./index.html">
-              <img src={LOGO} className="mx-5 w-[7.8rem] hover:-rotate-10" />
+              <img src={LOGO} alt="Keven Quevedo, back to the start" className="mx-5 w-[7.8rem] hover:-rotate-10" />
             </a>
           </div>
           <ul className="flex flex-row justify-around text-center px-4 pt-1 items-center w-[6rem]">
             <li>
               <a
+                aria-label="Write me an email"
                 href="https://mail.google.com/mail/u/0/?fs=1&tf=cm&to=kevenjq07@gmail.com"
                 target="_blank"
               >
