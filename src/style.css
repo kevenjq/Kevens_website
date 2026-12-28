@@ -519,6 +519,10 @@ main > section:first-child {
   background: none;
   box-shadow: none;
 }
+/* before the script runs, or without it, they would do nothing */
+html:not(.drive, .sheet) .tools {
+  display: none;
+}
 html:not(.drive) #gate {
   padding: 0 var(--gut) 40px;
   max-width: 760px;

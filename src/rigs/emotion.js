@@ -1,10 +1,12 @@
-/* Emotion recognition from face and voice: a robot head that pulls faces.
-   Two wheels behind the mouth mesh with each other, so its corners always go up and down together; one motor turns them.
-   The brows have motors of their own. The eyes look, the microphone listens, and the small screen says what it makes of it. */
+/* Emotion recognition from face and voice: a robot head that pulls faces. Every movement has a servo of its own behind the mask.
+   One turns the left wheel of the mouth; the right one meshes with it, so the corners always go up and down together. One lets the
+   lower lip down on a rack. Each brow sits on the axle of its own servo, and a fifth servo lifts these two on a second rack.
+   The head stands on the wheel of the neck, which another servo turns to whoever moves the mouse.
+   The eyes look, the microphone listens, and the small screen says what it makes of it. */
 import * as T from 'three';
 import { SLOT as S, print } from '../ink.js';
 import * as P from '../parts.js';
-import { Kit, MINI, p } from '../kit.js';
+import { Kit, MINI, M, Swarm, p } from '../kit.js';
 import { Rig, clamp, damp } from '../rig.js';
 
 const H = Math.PI / 2;
@@ -21,7 +23,71 @@ const MOODS = [
 ];
 const ORDER = [3, 2, 4, 1, 0],
   EYE = [1.06, 4.72],
-  MOUTH = [0.75, 2.98];
+  BROW = EYE[1] + 1.06,
+  MOUTH = [0.75, 2.98],
+  NECK = -p, // the axle of the neck stands so far behind the middle
+  JAW = [p, 2.015], // the two small wheels that move the racks of the lower lip and of the brows
+  LIFT = [0.45, 4.1],
+  BACK = -0.7, // here the servos begin, behind the posts
+  PIN = 0.065, // half as thick as an axle
+  IDLE = 0.95; // the shaft when nobody holds the machine
+
+/* a flat bar with teeth along its right-hand edge, for a small wheel to the right of it. x: where the two roll on each other,
+   low, high: where the teeth are, gap: a height at which there is none. rest: the other corners, from the top round to the bottom */
+function rack(x, low, high, gap, rest, d) {
+  const step = Math.PI * M,
+    s = new T.Shape(rest.map(q => new T.Vector2(...q)));
+  for (let y = gap + step * (Math.ceil((low - gap) / step) + 0.5); y < high; y += step)
+    for (const [u, v] of [
+      [-1.15, -0.31],
+      [0, -0.24],
+      [0.95, -0.115],
+      [0.95, 0.115],
+      [0, 0.24],
+      [-1.15, 0.31],
+    ])
+      s.lineTo(x + u * M, y + v * step);
+  s.lineTo(x - 1.15 * M, rest[0][1]);
+  s.closePath();
+  return P.extrude(s, d);
+}
+/* a servo: a box whose axle, near one end, looks forward. z: its front; way: 1 if the box reaches up from there, -1 down */
+const servo = (k, x, y, z, way, o) =>
+  k
+    .add(P.slab(0.8, 1.2, 0.5, 0.08, { curve: 2 }), S.white, { at: [x, y + way * 0.39, z - 0.25], ...o })
+    .add(P.slab(0.74, 1.14, 0.2, 0.08, { curve: 2 }), S.dark, { at: [x, y + way * 0.39, z - 0.6], ...o })
+    .add(P.box(0.34, 0.16, 0.12), S.black, { at: [x, y + way * 0.8, z - 0.76], ...o })
+    .add(P.cyl(0.2, 0.04, 14), S.steel, { at: [x, y, z + 0.02], rot: [H, 0, 0], ...o });
+
+/* cables with two ends that may go different ways. The first part of each, up to hold, follows its first end; from there on
+   every point follows both, by how near they are */
+function cables(paths, hold) {
+  const k = new Kit(),
+    n = 40,
+    ends = paths.flatMap(() => [new T.Vector3(), new T.Vector3()]);
+  paths.forEach((q, i) => k.add(P.tube(q, 0.062, 30, 7), S.black, { noEdges: true, id: 2 * i }));
+  const o = k.build({ lift: true }),
+    { position, aId } = o.fill.geometry.attributes,
+    lines = paths.map(q => new T.CatmullRomCurve3(q.map(a => new T.Vector3(...a))).getPoints(n)),
+    v = new T.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const j = aId.getX(i) / 2,
+      far = lines[j].map(c => c.distanceToSquared(v.fromBufferAttribute(position, i)));
+    aId.setX(i, 2 * j + clamp((far.indexOf(Math.min(...far)) / n - hold[j]) / (1 - hold[j])));
+  }
+  for (const { material: m } of [o.fill, o.hull]) {
+    m.uniforms.uEnds = { value: ends };
+    m.vertexShader = m.vertexShader.replace(
+      'void main',
+      `
+uniform vec3 uEnds[${ends.length}];
+#undef MOVED
+#define MOVED(q) ((q)+mix(uEnds[2*int(aId*.5)],uEnds[2*int(aId*.5)+1],aId-2.*floor(aId*.5)))
+void main`,
+    );
+  }
+  return { o, ends };
+}
 
 export default function emotion() {
   const rig = new Rig({
@@ -34,99 +100,210 @@ export default function emotion() {
   rig.root.scale.setScalar(MINI);
   rig.add(new Kit().base().build(), { from: [0, -7, 0], at: 0 });
 
-  const neck = new Kit();
+  /* ---------- the neck: two posts carry a wheel, a servo turns it. In front two short posts for the screen to lean on ---------- */
+  const neck = new Kit().beam(7, S.steel, [-3 * p, 0.72, -0.02], { full: [3], pins: [2, 4] });
   for (const s of [-1, 1])
     neck
-      .beam(8, S.dark, [s * p, 0.75, -0.5], { a: H, pins: [0, 7] })
-      .beam(3, S.dark, [s * 1.25, 0.72, -0.5], { face: 'x', a: 0 });
-  neck.beam(6, S.steel, [-1.25, 0.72, -0.98], { pins: [0, 5] }).gear(24, S.steel, [0, 1.62, -0.5], { face: 'y', d: 0.3 });
-  rig.add(neck.build(), { from: [0, -6, 0], at: 0.1, out: [0, 0.1, 0] });
+      .beam(2, S.dark, [s * p, 0.72, NECK], { face: '-z', a: H, pins: [0] })
+      .beam(2, S.dark, [s * 1.25, 0.72, 0.72], { face: 'x', a: H, full: [0, 1] });
+  neck
+    .add(P.slab(0.9, 0.9, 0.56, 0.08, { curve: 2 }), S.white, { at: [0, 0.98, NECK - 1], rot: [H, 0, 0] })
+    .add(P.slab(0.84, 0.84, 0.22, 0.08, { curve: 2 }), S.dark, { at: [0, 0.59, NECK - 1], rot: [H, 0, 0] })
+    .add(P.cyl(0.2, 0.1, 14), S.steel, { at: [0, 1.31, NECK - 1] });
+  rig.add(neck.build(), { from: [0, 7, 0], at: 0.08 });
+  const pinion = new T.Group();
+  pinion.add(new Kit().gear(8, S.black, [0, 0, 0], { face: 'y', d: 0.3 }).axle(0.6, [0, -0.1, 0], { face: 'y' }).build());
+  rig.add(pinion, { from: [0, 7, 0], at: 0.12 });
+  pinion.position.set(0, 1.62, NECK - 1);
 
-  /* ---------- the face ---------- */
-  const mask = new Kit();
-  mask.add(P.slab(4.5, 4.5, 0.34, 0.9, { bevel: 0.05, curve: 8 }), S.white, { at: [0, 4.1, 0] });
-  for (const s of [-1, 1]) {
-    mask.beam(7, S.dark, [s * 2.42, 2.6, 0], { a: H, pins: [0, 3, 6] });
-    mask.beam(2, S.steel, [s * 1.75, 5.98, 0.36], { d: 0.24, pins: 'all', a: s > 0 ? 0.6 : Math.PI - 0.6 });
+  /* ---------- the head: what belongs to it goes the same way when the machine is taken apart ---------- */
+  const away = (z, x = 0) => [x, 0.5, z - 0.4],
+    turning = [],
+    head = (o, how) => {
+      turning.push(o);
+      return rig.add(o, how);
+    };
+  /* the mask has two slots for the axles of the brows; the beam on top closes them */
+  const [w, r, g] = [2.25, 0.9, 0.145],
+    outline = new T.Shape();
+  outline.absarc(w - r, r - w, r, -H, 0, false);
+  outline.absarc(w - r, w - r, r, 0, H, false);
+  for (const x of [EYE[0], -EYE[0]]) {
+    outline.lineTo(x + g, w);
+    outline.absarc(x, BROW - 4.1 - 0.23, g, 0, -Math.PI, true);
+    outline.lineTo(x - g, w);
   }
-  mask.bush([0, 3.98, 0.36], { slot: S.steel }).beam(5, S.steel, [-1, 6.45, 0], { face: 'y', pins: [0, 4] });
-  const face = rig.add(mask.build(), { from: [0, 8, 0], at: 0.25, out: [0, 0.5, -0.4] });
+  outline.absarc(r - w, w - r, r, H, Math.PI, false);
+  outline.absarc(r - w, r - w, r, Math.PI, 3 * H, false);
+  outline.closePath();
+  const mask = new Kit();
+  mask.add(P.extrude(outline, 0.34, { bevel: 0.05, curve: 8 }), S.white, { at: [0, 4.1, 0] });
+  for (const x of [-2.4, -1.9]) mask.pin([x, 4.6, -0.3], { face: '-z', d: 0.12 });
+  for (const s of [-1, 1]) {
+    mask.beam(7, S.dark, [s * 5 * p, 2.6, 0], { a: H, pins: [0, 3, 6] });
+    mask.beam(2, S.steel, [s * 1.75, 5.98, 0.3], { d: 0.24, pins: 'all', a: s > 0 ? 0.6 : Math.PI - 0.6 });
+  }
+  mask
+    .bush([0, 3.98, 0.41], { slot: S.steel })
+    .beam(5, S.steel, [-1, 6.59, 0], { face: 'y', pins: [0, 4] })
+    .add(P.slab(0.94, 0.47, 0.12, 0.2, { curve: 4 }), S.dark, { at: [-2.15, 4.6, -0.3] });
+  /* it stands on the wheel of the neck: two posts between that and the mask, and the servos on the back of the posts */
+  mask
+    .gear(24, S.steel, [0, 1.62, NECK], { face: 'y', d: 0.3 })
+    .axle(1.7, [0, 1.0, NECK], { face: 'y' })
+    .add(P.cyl(0.24, 0.96, 14), S.steel, { at: [0, 0.97, NECK] })
+    .beam(2, S.dark, [-p, JAW[1], -0.42], { a: H, full: [0, 1] })
+    .beam(4, S.dark, [p, JAW[1], -0.42], { a: H, full: [0, 1, 2, 3] });
+  servo(mask, -MOUTH[0], MOUTH[1], BACK, -1);
+  servo(mask, ...JAW, BACK, 1);
+  servo(mask, ...LIFT, BACK, -1);
+  /* a roller opposite each of the small wheels keeps the rack in place; and the plug of the eyes */
+  mask
+    .axle(1.42, [-p, JAW[1], 0.05])
+    .bush([-p, JAW[1], 0.605], { half: true })
+    .axle(0.4, [-0.425, LIFT[1], -0.36])
+    .bush([-0.425, LIFT[1], -0.42], { half: true })
+    .add(P.cyl(0.19, 0.46, 14), S.steel, { at: [-MOUTH[0], MOUTH[1], -0.42], rot: [H, 0, 0] }) // round the axle of the mouth
+    .add(P.box(0.3, 0.4, 0.2), S.black, { at: [-1.75, 3.9, -0.27] });
+  const face = head(mask.build(), { from: [0, 8, 0], at: 0.25, out: away(0) });
+
+  /* what moves behind the mask: 0 the slide with the servos of the brows, 1 and 2 the wheels that drive the racks */
+  const works = new Swarm(3),
+    k = new Kit();
+  k.add(
+    rack(
+      LIFT[0] - 4 * M,
+      3.5,
+      4.95,
+      LIFT[1],
+      [
+        [0.66, 5],
+        [0.66, 5.4],
+        [-0.66, 5.4],
+        [-0.66, 5],
+        [-0.2, 5],
+        [-0.2, 3.48],
+      ],
+      0.2,
+    ),
+    S.steel,
+    { at: [0, 0, -0.42], id: 0 },
+  );
+  for (const s of [-1, 1]) servo(k, s * EYE[0], BROW, -0.24, -1, { id: 0 });
+  [0.605, -0.42].forEach((z, i) => {
+    const l = z - BACK + 0.15;
+    k.add(P.gear(8, M, 0.2), S.black, { at: [0, 0, z], id: i + 1 }).add(P.axle(l, 0.128), S.black, {
+      at: [0, 0, z + 0.15 - l / 2],
+      id: i + 1,
+    });
+  });
+  const inside = new T.Group();
+  inside.add(works.dress(k.build({ lift: true })));
+  head(inside, { from: [0, 8, 0], at: 0.25, out: away(0) });
+
   const look = new Kit();
   for (const s of [-1, 1]) look.eye([s * EYE[0], EYE[1], 0.3], { r: 0.72 });
-  const eyes = rig.add(look.build(), { from: [0, 0, 9], at: 0.5, out: [0, 0.7, 1.1] });
+  const eyes = head(look.build(), { from: [0, 0, 9], at: 0.5, out: away(1.5) });
   rig.anchor('eye', eyes, [-EYE[0], EYE[1], 0.5]);
-  const brows = [-1, 1].map(s => {
-    const g = new T.Group(),
-      o = new Kit().beam(3, S.a, [-p, 0, 0], { pins: [1], d: 0.3 }).build();
-    g.add(o);
-    rig.add(g, { from: [s * 5, 6, 3], at: 0.72, out: [0, 1.5, 0.6] });
-    o.position.set(s * EYE[0], EYE[1] + 1.06, 0.52);
-    return { g, o, s };
-  });
+  /* a part on an axle of its own: it turns there while the whole head turns */
+  const own = (kit, how) => {
+      const at = new T.Group(),
+        o = kit.build();
+      at.add(o);
+      head(at, how);
+      return o;
+    },
+    brows = [-1, 1].map(s => {
+      const o = own(new Kit().beam(3, S.a, [-p, 0, 0.66], { pins: [1], d: 0.3 }).axle(0.9, [0, 0, 0.13]), {
+        from: [0, 0, 9],
+        at: 0.72,
+        out: away(1.65),
+      });
+      o.position.x = s * EYE[0];
+      return o;
+    });
 
   /* ---------- the mouth: two wheels, two corners, two lips ---------- */
   const cheeks = [-1, 1].map(s => {
-    const g = new T.Group(),
-      o = new Kit()
-        .gear(24, S.steel, [0, 0, 0], { d: 0.26, a: s > 0 ? 0 : -P.TAU / 48 })
-        .beam(2, S.d, [0, 0, 0.44], { d: 0.26, a: s > 0 ? 0 : Math.PI, pins: [0] })
-        .axle(0.9, [0, 0, 0.2])
-        .build();
-    g.add(o);
-    rig.add(g, { from: [s * 3, 0, 9], at: 0.56 + s * 0.04, out: [0, -0.1, 0.9] });
-    o.position.set(s * MOUTH[0], MOUTH[1], 0.36);
-    return { g, o, s };
+    const back = s < 0 ? BACK - 0.05 : -0.1, // the left wheel sits on the axle of the servo
+      o = own(
+        new Kit()
+          .gear(24, S.steel, [0, 0, 0.36], { d: 0.26, a: s > 0 ? 0 : -P.TAU / 48 })
+          .beam(2, S.d, [0, 0, 0.6], { d: 0.19, a: s > 0 ? 0 : Math.PI, plus: [0] })
+          .axle(0.72 - back, [0, 0, (0.72 + back) / 2])
+          .add(P.cyl(PIN, 0.36, 8), S.black, { at: [0, 0, 0.88], rot: [H, 0, 0], noEdges: true }), // the upper lip hangs on these
+        { from: [0, 0, 9], at: 0.56, out: away(1.2) },
+      );
+    o.position.set(s * MOUTH[0], MOUTH[1], 0);
+    return o;
   });
-  const lip = new Kit().beam(4, S.d, [-MOUTH[0], 0, 0], { d: 0.26, pins: [0, 3] }).build(),
-    lips = [0, 1].map(i => {
-      const g = new T.Group(),
-        o = i ? new Kit().beam(4, S.d, [-MOUTH[0], 0, 0], { d: 0.26 }).build() : lip;
-      g.add(o);
-      rig.add(g, { from: [0, 0, 9], at: 0.66, out: [0, -0.1, i ? 1.5 : 1.9] });
-      o.position.set(0, MOUTH[1], i ? 0.8 : 1.1);
-      return { g, o };
-    });
+  const upper = own(new Kit().beam(4, S.d, [-MOUTH[0], 0, 1.1], { d: 0.26, pins: [0, 3] }), {
+    from: [0, 0, 9],
+    at: 0.68,
+    out: away(2.3),
+  });
+  upper.position.y = MOUTH[1];
+  /* the lower lip hangs behind the upper one. Its outer holes have a slit at the top: through that it leaves the pins of the upper lip */
+  const lip = new T.Shape(),
+    [e, R, hole, slit] = [MOUTH[0], 0.235, 0.168, PIN + 0.015],
+    [q, u] = [Math.acos(slit / R), Math.acos(slit / hole)];
+  lip.absarc(e, 0, R, -H, q, false);
+  lip.absarc(e, 0, hole, u, Math.PI - u, true);
+  lip.lineTo(e - slit, R);
+  lip.lineTo(slit - e, R);
+  lip.absarc(-e, 0, hole, u, Math.PI - u, true);
+  lip.absarc(-e, 0, R, Math.PI - q, 3 * H, false);
+  lip.closePath();
+  for (const x of [-p / 2, p / 2]) lip.holes.push(P.circlePath(hole, x, 0));
+  const jaw = new Kit().add(P.extrude(lip, 0.22, { curve: 7 }), S.d, { at: [0, MOUTH[1], 0.835] }).add(
+    rack(
+      JAW[0] - 4 * M,
+      1.75,
+      3.1,
+      JAW[1],
+      [
+        [0.17, 3.18],
+        [-0.27, 3.18],
+        [-0.27, 1.73],
+      ],
+      0.2,
+    ),
+    S.steel,
+    { at: [0, 0, 0.605] },
+  );
+  for (const x of [-p / 2, p / 2])
+    jaw.add(P.ring(hole + 0.002, 0.12, 0.165, 14), S.d, { at: [x, MOUTH[1], 0.8075], rot: [H, 0, 0], noEdges: true });
+  const lower = own(jaw, { from: [0, 0, 9], at: 0.62, out: away(1.7) });
 
   /* ---------- the ear, and what it is wired to ---------- */
   const ear = new Kit();
-  ear.beam(4, S.dark, [2.42, 4.6, -0.5], { pins: [0, 3] }).mic([3.55, 4.6, 0.2], { r: 0.66 });
-  const mic = rig.add(ear.build(), { from: [9, 0, 0], at: 0.6, out: [1.1, 0.4, 0] });
-  rig.anchor('ear', mic, [3.55, 4.6, 0.4]);
-  const box = new T.Group(),
-    LX = 0,
-    LY = 1.12;
-  box.add(new Kit().panelScreen([0, 0, 0], 3.3, 1.5).build());
-  const lcd = print(2.86, 1.06, null, { slot: S.lcd });
+  ear.beam(5, S.dark, [4 * p, 4.6, -p], { pins: [0, 1, 3] }).mic([3.55, 4.6, 0.35], { r: 0.66 });
+  const mic = head(ear.build(), { from: [9, 0, 0], at: 0.6, out: away(0, 0.9) });
+  rig.anchor('ear', mic, [3.55, 4.6, 0.55]);
+  const box = new T.Group();
+  box.add(new Kit().panelScreen([0, 0, 0], 3.3, 1.3).build());
+  const lcd = print(2.86, 0.86, null, { slot: S.lcd });
   lcd.position.z = 0.118;
   box.add(lcd);
-  rig.add(box, { from: [0, -2, 9], at: 0.62, out: [-1.1, -0.1, 1.1] });
-  box.position.set(LX, LY, 1.42);
+  rig.add(box, { from: [0, 0, 9], at: 0.62, out: [-1.6, 0.2, 2.4] });
+  box.position.set(0, 1.22, 1.42);
   box.rotation.x = -0.2;
   rig.anchor('dial', box, [1.0, 0, 0.2]);
   rig.anchor('fusion', box, [-1.3, 0.6, 0]);
-  const wires = new Kit();
-  wires
-    .cable(
+  const PLUG = [3.55, 3.86, 0.05],
+    EYES = [-1.75, 3.74, -0.27],
+    wires = cables(
       [
-        [3.55, 3.86, -0.1],
-        [3.5, 2.8, 0.4],
-        [2.9, 1.7, 1.2],
-        [2.2, 1.2, 1.35],
-        [1.7, 1.15, 1.25],
+        [PLUG, [3.5, 2.8, 0.45], [2.9, 1.7, 1.2], [2.2, 1.25, 1.35], [1.6, 1.2, 1.22]],
+        [EYES, [-1.72, 3.1, -0.5], [-1.76, 2.4, -0.5], [-2.1, 1.7, 0.3], [-2.2, 1.25, 1.1], [-1.6, 1.2, 1.22]],
       ],
-      { n: 30 },
-    )
-    .cable(
-      [
-        [-1.0, 4.2, -0.4],
-        [-1.7, 2.6, -0.7],
-        [-2.1, 1.7, 0.3],
-        [-2.2, 1.2, 1.1],
-        [-1.7, 1.15, 1.25],
-      ],
-      { n: 30 },
-    );
-  rig.add(wires.build(), { from: [0, 6, 0], at: 0.85, out: [0, 0, 0.8] });
+      [0, 0.56], // the second one goes with the head until it is below the mask
+    ),
+    sockets = [
+      { at: PLUG, part: mic },
+      { at: EYES, part: face },
+    ];
+  rig.add(wires.o, { from: [0, 6, 0], at: 0.85 });
 
   /* ---------- running ---------- */
   const say = i =>
@@ -161,8 +338,8 @@ export default function emotion() {
   };
   rig.feel(ORDER[0]);
   Object.assign(x, MOODS[now]);
-  rig.update = ({ dt, ptr, still }) => {
-    if (!still && (clock += dt) > 2.7) rig.feel(ORDER[(turn + 1) % ORDER.length]);
+  rig.update = ({ dt, w, ptr, still }) => {
+    if (!still && (clock += (Math.abs(w) / IDLE) * dt) > 2.7) rig.feel(ORDER[(turn + 1) % ORDER.length]);
     const m = MOODS[now],
       h = Math.min(dt, 0.03);
     for (const k in v) {
@@ -173,14 +350,35 @@ export default function emotion() {
       v[k] += ((m[k] - x[k]) * 210 - v[k] * 17) * h; // a servo: quick, with a little overshoot
       x[k] += v[k] * h;
     }
-    yaw = still ? 0 : damp(yaw, ptr.x * 0.22, 5, dt);
-    for (const o of [face, eyes, mic, ...brows.map(q => q.g), ...cheeks.map(q => q.g), ...lips.map(q => q.g)]) o.rotation.y = yaw;
-    for (const { o, s } of brows) {
-      o.position.y = EYE[1] + 1.06 + x.lift;
-      o.rotation.z = s * x.tilt;
+    const open = Math.max(PIN - 0.168, x.open); // then the pins stop the lip
+    works.move[0].set(0, x.lift, 0, 0);
+    works.move[1].set(JAW[0], JAW[1], 0, open / (4 * M));
+    works.move[2].set(LIFT[0], LIFT[1], 0, -x.lift / (4 * M));
+    lower.position.y = -open;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1;
+      brows[i].position.y = BROW + x.lift;
+      brows[i].rotation.z = s * x.tilt;
+      cheeks[i].rotation.z = s * x.corner; // the left wheel is fitted half a tooth on, so that they mesh
     }
-    for (const { o, s } of cheeks) o.rotation.z = s * x.corner; // the left wheel is fitted half a tooth on, so that they mesh
-    lips[1].o.position.y = MOUTH[1] - Math.max(0, x.open);
+
+    /* the head turns on its neck, and the cables give */
+    yaw = still ? 0 : damp(yaw, ptr.x * 0.22, 5, dt);
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    for (const o of turning) {
+      o.rotation.y = yaw;
+      o.position.set(-NECK * sin, 0, NECK * (1 - cos));
+    }
+    pinion.rotation.y = P.mesh(H, yaw, 24, 8);
+    const here = wires.o.parent.position;
+    for (let i = 0; i < 2; i++) {
+      const { at, part } = sockets[i],
+        z = at[2] - NECK;
+      wires.ends[2 * i].set(at[0] * (cos - 1) + z * sin, 0, z * (cos - 1) - at[0] * sin);
+      wires.ends[2 * i].add(part.parent.position).sub(here);
+      wires.ends[2 * i + 1].copy(box.parent.position).sub(here);
+    }
   };
   return rig;
 }

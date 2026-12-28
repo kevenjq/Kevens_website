@@ -1093,6 +1093,7 @@ const rear = {
   },
   away() {
     this.id = (this.id || 0) + 1;
+    this.frame.blur(); // or the keys would go on into the hidden page
     this.box.hidden = true;
     if (!$('#leave').hidden) full(false);
   },

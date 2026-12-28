@@ -162,20 +162,20 @@ export default function monitor() {
     LINK = LONG / 8,
     RT = (12 * LINK) / TAU,
     len = L * LINK,
-    at = s => {
+    lay = (v, s) => {
       // a point on the loop in the plane (forward, up), and the direction of travel
       s = ((s % len) + len) % len;
-      if (s < LONG) return [LONG / 2 - s, -RT, Math.PI];
+      if (s < LONG) return v.set(LONG / 2 - s, -RT, 0, Math.PI);
       s -= LONG;
       if (s < Math.PI * RT) {
         const a = -H - s / RT;
-        return [-LONG / 2 + RT * Math.cos(a), RT * Math.sin(a), a - H];
+        return v.set(-LONG / 2 + RT * Math.cos(a), RT * Math.sin(a), 0, a - H);
       }
       s -= Math.PI * RT;
-      if (s < LONG) return [-LONG / 2 + s, RT, 0];
+      if (s < LONG) return v.set(-LONG / 2 + s, RT, 0, 0);
       s -= LONG;
       const a = H - s / RT;
-      return [LONG / 2 + RT * Math.cos(a), RT * Math.sin(a), a - H];
+      return v.set(LONG / 2 + RT * Math.cos(a), RT * Math.sin(a), 0, a - H);
     };
   const tracks = [-1, 1].map(s => {
     const swarm = new Swarm(L),
@@ -218,11 +218,7 @@ export default function monitor() {
     const u = ((th % Math.PI) + Math.PI) % Math.PI;
     lid.rotation.x = still || u > BLINK ? 0 : 0.93 * Math.sin((u / BLINK) * Math.PI) ** 2;
     const go = th * 1.9;
-    for (const move of tracks)
-      for (let i = 0; i < L; i++) {
-        const [q, y, d] = at(i * LINK + go);
-        move[i].set(q, y, 0, d);
-      }
+    for (const move of tracks) for (let i = 0; i < L; i++) lay(move[i], i * LINK + go);
     for (const o of axles) o.rotation.x = go / RT + TAU / 48; // half a tooth on, so that the noses meet gaps
     light(w < -0.05 && Math.sin(th * 5) > 0);
   };

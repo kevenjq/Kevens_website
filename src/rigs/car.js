@@ -1,213 +1,319 @@
-/* Side to Side: a rolling road, and a car from the kit that slides across it to miss the blocks.
-   The shaft turns the road; the car's line is worked out from where the blocks stand, so it always just gets past.
-   A visitor may take the wheel. */
+/* Side to Side: a rolling road, and a car from the kit that weaves between the cones on it.
+   A motor turns the road, and the road turns the wheels. The front axle is steered along a line past the cones, the rear axle runs after it,
+   and no wheel ever slides sideways. An arm on a rail holds the car by its rear axle, or the road would carry it off.
+   A visitor may take the wheel. The cones are rubber: a wheel presses them flat and climbs over them, and behind it they stand up again. */
 import * as T from 'three';
 import { SLOT as S } from '../ink.js';
 import * as P from '../parts.js';
 import { Kit, MINI, Swarm, p } from '../kit.js';
-import { Rig, clamp, damp, lerp, smooth } from '../rig.js';
+import { Rig, clamp, damp } from '../rig.js';
 export { paint } from './emotion.js';
 import { paint } from './emotion.js';
 
 const H = Math.PI / 2;
-const BY = 1.35, // the road: a belt round two axles. The car drives to the left, so the top runs to the right
+/* the road: a belt round two axles, so high that the cones pass over the base. The car drives to the left, so the top runs to the right */
+const BY = 1.74,
   RB = 0.5,
-  BX = 2.35,
+  BX = 2.5,
   WIDE = 2.9,
-  TOP = BY + RB + 0.1;
+  FACE = 0.08, // from the middle of a link to where the wheels run
+  SIDE = 1.75; // the frames on both sides of it
 const RW = 0.62,
-  AX = 1.12,
-  SWING = 0.72;
-/* blocks on the road: [where along the belt, 0 to 1; which side] */
-const BLOCKS = [
-  [0.05, 1],
-  [0.3, -1],
-  [0.55, 1],
-  [0.8, -1],
-];
+  RE = 0.66, // the same wheel, measured to the tips of its tread: that is what rolls
+  LONG = 2, // from axle to axle
+  TURN = 0.62; // the pins the front wheels turn about
+const RAIL = 3.24, // how high the arm hangs that holds the car, and its length
+  ARM = 1.5;
+/* a cone: height, and how wide it is at the foot, above the foot and at the tip */
+const TALL = 0.6,
+  FOOT = 0.24,
+  WAIST = 0.19,
+  TIP = 0.06,
+  FLAT = 0.2, // pressed down to this
+  AT = WIDE / 2 - FOOT + 0.02;
+const LINKS = 32,
+  CONES = [2, 10, 18, 26]; // the links they stand on, in turn on the near and the far side
+
+const straight = 2 * BX,
+  round = Math.PI * RB,
+  len = 2 * (straight + round);
+/* a place on the belt, r from the axles: s runs from the left end along the top */
+const way = (s, r, v) => {
+  s = ((s % len) + len) % len;
+  if (s < straight) return v.set(s - BX, r, 0, 0);
+  s -= straight;
+  if (s < round) return v.set(BX + r * Math.sin(s / RB), r * Math.cos(s / RB), 0, -s / RB);
+  s -= round;
+  if (s < straight) return v.set(BX - s, -r, 0, Math.PI);
+  s -= straight;
+  return v.set(-BX - r * Math.sin(s / RB), -r * Math.cos(s / RB), 0, Math.PI - s / RB);
+};
 
 export default function car() {
   const rig = new Rig({
     paint,
     views: {
-      main: { az: -0.5, el: 0.42, span: [5.9, 5.4], at: [0, 1.45, 0] },
-      open: { az: -0.5, el: 0.42, span: [7.3, 6.7], at: [0, 2.0, 0] },
+      main: { az: -0.5, el: 0.42, span: [5.9, 5.4], at: [0, 1.6, 0] },
+      open: { az: -0.5, el: 0.42, span: [7.3, 6.7], at: [0, 2.15, 0] },
     },
   });
   rig.root.scale.setScalar(MINI);
-  rig.add(new Kit().base().build(), { from: [0, -7, 0], at: 0 });
+  rig.add(new Kit().base({ d: 8 }).build(), { from: [0, -7, 0], at: 0 });
 
-  /* ---------- the road ---------- */
+  /* ---------- the road: two frames beside it, a drum at each end, and a motor on the axle behind ---------- */
   const legs = new Kit();
-  for (const z of [-1, 1]) {
-    const q = z * (WIDE / 2 + 0.28);
-    legs.beam(11, S.white, [-2.5, BY, q], { pins: [2, 5, 8] });
-    for (const x of [-1.5, 1.5]) legs.beam(3, S.dark, [x, 0.5, q - z * p], { a: H, d: 0.44, full: [2] });
+  for (const s of [-1, 1]) {
+    legs.beam(10, S.white, [-BX, BY, s * SIDE], { pins: [4], full: [2, 6, 9] });
+    for (const x of [-1.5, 0.5])
+      legs
+        .beam(2, S.dark, [x, 0.74, s * SIDE], { a: H, full: [1] })
+        .beam(2, S.dark, [x, 1.24, s * (SIDE + 0.32)], { a: H, d: 0.16, pins: 'all' });
   }
+  legs
+    .beam(2, S.dark, [2, BY, SIDE + 0.32], { d: 0.16, pins: [0] })
+    .beam(3, S.dark, [1.5, BY, -SIDE - 0.36], { d: 0.24, pins: [0, 1] });
   rig.add(legs.build(), { from: [0, -6, 0], at: 0.12, out: [0, 0.1, 0] });
-  const L = 30,
-    straight = 2 * BX,
-    round = Math.PI * RB,
-    len = 2 * (straight + round),
-    way = u => {
-      let s = (((u % 1) + 1) % 1) * len;
-      if (s < straight) return [-BX + s, RB, 0];
-      s -= straight;
-      if (s < round) return [BX + RB * Math.sin(s / RB), RB * Math.cos(s / RB), -s / RB];
-      s -= round;
-      if (s < straight) return [BX - s, -RB, Math.PI];
-      s -= straight;
-      return [-BX - RB * Math.sin(s / RB), -RB * Math.cos(s / RB), Math.PI - s / RB];
-    },
-    chain = new Swarm(L + BLOCKS.length),
-    links = new Kit();
-  for (let i = 0; i < L; i++) {
-    links.add(P.box(len / L - 0.05, 0.14, WIDE), S.black, { id: i });
-    if (i % 3 !== 2) links.add(P.box(len / L - 0.06, 0.03, 0.14), S.white, { at: [0, 0.09, 0], id: i });
-    for (const s of [-1, 1])
-      links.add(P.box(len / L - 0.05, 0.08, 0.16), i % 2 ? S.a : S.white, { at: [0, 0.08, s * (WIDE / 2 - 0.08)], id: i });
-  }
-  BLOCKS.forEach(([, side], i) => {
-    const id = L + i;
+  const chain = new Swarm(LINKS),
+    links = new Kit(),
+    long = len / LINKS;
+  for (let id = 0; id < LINKS; id++) {
+    /* a link: a plate, the road on it, and a kerb stone at each end */
     links
-      .add(P.cyl(0.3, 0.12, 20), S.dark, { at: [0, 0.14, side * SWING], id })
-      .add(P.cyl(0.24, 0.62, 20, 0.07), S.a, { at: [0, 0.5, side * SWING], id })
-      .add(P.cyl(0.19, 0.14, 20, 0.15), S.white, { at: [0, 0.46, side * SWING], id });
-  });
-  const road = rig.add(chain.dress(links.build({ lift: true })), { from: [0, 6, 0], at: 0.26, out: [0, 0.45, 0] });
-  road.position.set(0, BY, 0);
+      .add(P.box(long - 0.05, 0.075, WIDE), S.black, { at: [0, -0.0275, 0], id })
+      .add(P.box(long - 0.05, 0.055, WIDE - 0.32), S.black, { at: [0, 0.0375, 0], id, noEdges: true });
+    if (id % 4 < 2) links.add(P.box(long - 0.06, 0.02, 0.14), S.white, { at: [0, 0.075, 0], id, noEdges: true });
+    for (const s of [-1, 1])
+      links.add(P.box(long - 0.05, 0.07, 0.16), id % 2 ? S.a : S.white, { at: [0, FACE - 0.035, s * (WIDE / 2 - 0.08)], id });
+  }
+  const road = rig.add(new T.Group(), { from: [0, 6, 0], at: 0.26, out: [0, 0.5, 0] });
+  road.position.y = BY;
+  const motor = new Kit()
+    .add(P.slab(1, 1, 0.24, 0.12, { curve: 4 }), S.steel, { at: [BX, 0, -SIDE - 0.61] })
+    .add(P.slab(0.9, 0.9, 0.62, 0.2, { bevel: 0.03, curve: 5 }), S.white, { at: [BX, 0, -SIDE - 1.04] })
+    .add(P.slab(0.78, 0.78, 0.16, 0.16, { curve: 4 }), S.dark, { at: [BX, 0, -SIDE - 1.43] });
+  road.add(chain.dress(links.build({ lift: true })), motor.build());
   rig.anchor('road', road, [1.7, RB + 0.1, WIDE / 2]);
+  const cone = new Kit()
+      .add(P.cyl(FOOT, 0.1, 20), S.dark, { at: [0, 0.05, 0] })
+      .add(P.cyl(WAIST, TALL - 0.1, 20, TIP), S.a, { at: [0, TALL / 2 + 0.05, 0] })
+      .add(P.cyl(0.149, 0.12, 20, 0.118), S.white, { at: [0, 0.34, 0] })
+      .build(),
+    cones = CONES.map((_, i) => {
+      const o = i ? cone.clone() : cone;
+      road.add(o);
+      return o;
+    });
   const ends = [-1, 1].map(s => {
-    const o = rig.add(
-      new Kit()
-        .gear(16, S.steel, [0, 0, 0], { d: WIDE - 0.3 })
-        .axle(WIDE + 1.5)
-        .bush([0, 0, WIDE / 2 + 0.66], { half: true, slot: S.dark })
-        .build(),
-      { from: [s * 8, 0, 0], at: 0.2, out: [s * 0.5, 0.1, 0] },
-    );
-    o.position.set(s * BX, BY, 0);
+    const k = new Kit().gear(12, S.steel, [0, 0, 0], { d: WIDE - 0.3 });
+    if (s < 0) k.axle(4.5).bush([0, 0, -SIDE - 0.36], { half: true, slot: S.dark });
+    else k.axle(5.8, [0, 0, -0.5]).bush([0, 0, -SIDE - 1.6], { half: true, slot: S.a });
+    const o = k.bush([0, 0, SIDE + (s < 0 ? 0.36 : 0.52)], { half: true, slot: S.dark }).build();
+    o.position.x = s * BX;
+    road.add(o);
     return o;
   });
 
-  /* ---------- the car: nose to the left. Everything hangs on one frame ---------- */
+  /* ---------- the car: nose to the left. Two beams from end to end, everything else stands on them ---------- */
   const frame = new T.Group(),
     chassis = new Kit();
-  for (const z of [-0.36, 0.36]) chassis.beam(7, S.dark, [-1.5, 0, z], { pins: [0, 6] });
+  frame.rotation.order = 'YXZ';
+  for (const s of [-1, 1]) {
+    chassis
+      .beam(7, S.dark, [-1.5, 0, s * 0.4], { d: 0.24, pins: [0, 6] })
+      .beam(3, S.a, [-0.7, 0.385, s * 0.285], { face: 'y', pins: [0], d: 0.3 })
+      .beam(2, S.dark, [1.5, 0.505, s * 0.4], { a: H, d: 0.24 })
+      .add(P.cyl(0.09, 0.44, 16), S.steel, { at: [-1, 0, s * TURN] })
+      .add(P.cyl(0.13, 0.1, 16), S.b, { at: [-2.13, 0.14, s * 0.34], rot: [0, 0, H] });
+  }
   chassis
-    .beam(4, S.dark, [-1.62, 0, 0.75], { face: 'x', pins: [0, 3], d: 0.3 })
-    .panel(3, 2.0, S.white, [-1.25, 0.34, 0], { face: 'y', d: 0.18, pins: false })
-    .add(P.slab(0.2, 1.1, 0.24, 0.08), S.a, { at: [-1.95, 0.14, 0], rot: [H, 0, 0] })
-    .beam(3, S.a, [-0.62, 0.42, 0.36], { face: 'y', pins: [0], d: 0.3 })
-    .beam(3, S.a, [-0.62, 0.42, -0.36], { face: 'y', pins: [0], d: 0.3 })
-    .add(P.slab(0.95, 0.8, 0.5, 0.12, { bevel: 0.03, curve: 4 }), S.steel, { at: [0.95, 0.46, 0], rot: [H, 0, 0] })
-    .beam(3, S.dark, [1.45, 0.24, 0.5], { a: H, d: 0.24, pins: [0] })
-    .beam(3, S.dark, [1.45, 0.24, -0.5], { a: H, d: 0.24, pins: [0] })
-    .beam(5, S.a, [1.5, 1.36, 1], { face: 'y', a: H, d: 0.24, pins: [1, 3] })
-    .beam(3, S.steel, [0.4, 0.46, 0], { a: 1.2, d: 0.7 });
-  for (const s of [-1, 1]) chassis.add(P.cyl(0.13, 0.1, 16), S.b, { at: [-1.99, 0.16, s * 0.34], rot: [0, 0, H] });
-  chassis.ball(S.d, [0.0, 0.98, 0], 0.38).add(P.slab(0.34, 0.2, 0.44, 0.08), S.black, { at: [-0.27, 1.02, 0] });
-  rig.add(frame, { from: [0, 8, 0], at: 0.6, out: [0, 1.6, 0] });
+    .beam(3, S.dark, [-1.82, 0, p], { face: 'x', pins: [0, 2], d: 0.16 })
+    .panel(2.27, 2.0, S.white, [-1.49, 0.33, 0], { face: 'y', d: 0.18, pins: false })
+    .add(P.slab(0.2, 1.1, 0.24, 0.08), S.a, { at: [-2.01, 0.14, 0], rot: [H, 0, 0] })
+    .axle(2 * TURN, [-1, 0, 0])
+    .add(P.slab(0.48, 0.23, 0.335, 0.06, { curve: 3 }), S.steel, { at: [1.01, 0.4075, 0.405], rot: [H, 0, 0] })
+    .add(P.slab(0.48, 0.32, 0.335, 0.06, { curve: 3 }), S.steel, { at: [1.01, 0.4075, -0.36], rot: [H, 0, 0] })
+    .beam(5, S.a, [1.5, 1.365, 1], { face: 'y', a: H, d: 0.24, pins: [1, 3] })
+    .beam(2, S.steel, [0.28, 0.77, 0], { a: 1.2, d: 0.7 })
+    .ball(S.d, [-0.33, 0.912, 0], 0.38)
+    .add(P.slab(0.34, 0.2, 0.44, 0.08), S.black, { at: [-0.6, 0.952, 0] });
+  rig.add(frame, { from: [0, 8, 0], at: 0.6, out: [0, 1.7, 0] });
   frame.add(chassis.build());
-  const engine = new Kit().gear(16, S.white, [0, 0, 0], { d: 0.3 }).axle(1.1).build();
-  engine.position.set(0.95, 0.86, 0);
-  frame.add(engine);
   rig.anchor('car', frame, [-0.3, 1.1, 0.2]);
-  const w0 = new Kit().wheel([0, 0, 0], { r: RW, w: 0.52 }).build(),
-    wheels = [-1, 1].flatMap((x, i) =>
-      [-1, 1].map((z, j) => {
-        const g = new T.Group(),
-          o = i || j ? w0.clone() : w0;
-        g.add(o);
-        g.position.set(x * AX, 0, z * 0.92);
-        frame.add(g);
-        return { g, o, front: x < 0 };
-      }),
-    );
+  /* the rear axle turns as one: wheels, the ball the arm holds it by, and a gear that drives the engine */
+  const rear = new Kit()
+    .axle(1.86)
+    .add(P.ball(0.17, 14, 8), S.steel, { noEdges: true })
+    .gear(14, S.steel, [0, 0, 0.225], { d: 0.08 });
+  for (const s of [-1, 1]) rear.wheel([0, 0, s * 0.78], { r: RW, w: 0.44 });
+  const back = rear.build();
+  back.position.x = 1;
+  const MESH = Math.acos(0.03 / 0.8125), // where the gear of the engine sits on it
+    crank = new Kit().gear(12, S.white, [0, 0, 0.14], { d: 0.24 }).axle(1.1);
+  for (const s of [-1, 1]) crank.bush([0, 0, s * 0.4], { half: true });
+  const turning = crank.build();
+  turning.position.set(1.03, 0.8125 * Math.sin(MESH), 0);
+  frame.add(back, turning);
+  /* the front wheels: each turns about an upright pin at the end of the axle */
+  const steered = [-1, 1].map(s => {
+    const g = new T.Group(),
+      o = new Kit()
+        .wheel([0, 0, s * 0.32], { r: RW, w: 0.38 })
+        .axle(0.38, [0, 0, s * 0.26])
+        .build();
+    g.add(o);
+    g.position.set(-1, 0, s * TURN);
+    frame.add(g);
+    return { g, o };
+  });
 
-  /* ---------- the arm that holds the car: a rail across the back, a slide, a towing beam ---------- */
-  const rail = new Kit(),
-    QX = 3.05;
-  for (const z of [-1, 1]) rail.beam(6, S.dark, [2.5, 0.75, z * 1.5 - z * p * 0.0], { a: H, pins: [0, 5] });
-  rail.axle(3.6, [2.5, 3.25, 0], { slot: S.steel }).beam(7, S.white, [2.5, 3.74, 1.5], { face: 'y', a: H, pins: [0, 6] });
-  const gantry = rig.add(rail.build(), { from: [8, 0, 0], at: 0.36, out: [0.9, 0.1, 0] });
+  /* ---------- what holds the car: a rail across the road, and an arm that slides on it ---------- */
+  const rail = new Kit();
+  for (const s of [-1, 1]) rail.beam(6, S.dark, [BX, 0.74, s * SIDE], { a: H, pins: [0] });
+  rail.axle(4.1, [BX, RAIL, 0], { slot: S.steel }).beam(8, S.white, [BX, 3.73, SIDE], { face: 'y', a: H, pins: [0, 7] });
+  const aside = { from: [8, 0, 0], at: 0.36, out: [0.9, 0.2, 0] }; // the arm stays on its rail, and lets the ball go
+  rig.add(rail.build(), aside);
   const tow = rig.add(
-    new Kit()
-      .bush([2.5, 3.25, 0.26])
-      .bush([2.5, 3.25, -0.26])
-      .beam(3, S.a, [2.5, 3.25, 0], { a: Math.PI + 0.62, pins: [2] })
-      .build(),
-    { from: [8, 3, 0], at: 0.5, out: [0.8, 0.8, 0] },
+    new Kit().bush([0, 0, 0.36]).bush([0, 0, -0.36]).beam(4, S.a, [0, 0, 0], { a: Math.PI, d: 0.24 }).build(),
+    aside,
   );
-  rig.anchor('arm', tow, [2.4, 3.4, 0.2]);
-  void gantry;
-  void QX;
+  rig.anchor('arm', tow, [-0.1, 0.15, 0.2]);
 
-  /* ---------- running ---------- */
+  /* ---------- the line: the front axle swings away from every cone. One swing takes two cones ---------- */
+  const SPEED = 0.85, // of the road, for each turn of the shaft
+    EDGE = 0.34, // so far out, and the wheels still run on the road
+    WAVE = (4 * Math.PI) / len,
+    LATE = BX - 0.95 + 0.35 - (CONES[0] * len) / LINKS, // the line swings a little late, because the rear axle cuts the corner
+    LOCK = 0.3, // the front wheels turn no further
+    EAGER = 2.2;
   let run = 0,
-    before = null,
-    z = 0,
-    lean = 0,
-    own = 1,
+    zf = -EDGE * Math.cos(WAVE * LATE), // the front axle, how steeply it moves, and the rear axle
+    slope = 0,
+    zr = 0,
     steer = null,
-    was = 0,
-    hop = 0;
-  const fall = BLOCKS.map(() => 0),
-    flat = BLOCKS.map(() => false);
+    gas = 0,
+    turned = 0,
+    idle = 0,
+    rollF = 0,
+    rollR = 0;
+  const heading = () => Math.asin(clamp((zf - zr) / LONG, -0.3, 0.3)),
+    /* a wheel meets a cone: 1 it passes beside it, 2 it runs over it. Two for each cone, front and rear */
+    met = new Uint8Array(CONES.length * 2),
+    ROOM = [AT - FOOT - 1.14, AT - FOOT - 1.01], // how far out an axle may be without touching a cone
+    MEET = RE + TIP + 0.01,
+    REAR = BX - ARM + 0.02, // where the rear axle stands on the road
+    spot = new T.Vector4();
+  let fore = REAR - LONG; // and the front axle
   rig.hits = 0;
   rig.steer = v => {
     steer = v == null ? null : clamp(v, -1, 1);
   };
-  /* the line past the blocks: away from the one that comes next, changing over halfway between two */
-  const line = at => {
-    const n = BLOCKS.length,
-      u = (((at * n - BLOCKS[0][0] * n) % n) + n) % n,
-      i = Math.floor(u),
-      f = u - i,
-      a = -BLOCKS[i % n][1],
-      b = -BLOCKS[(i + 1) % n][1];
-    return lerp(a, b, smooth(clamp((f - 0.3) / 0.4))) * SWING;
-  };
-  rig.update = ({ th, dt, still }) => {
-    run += before === null ? 0 : (th - before) * RB * 1.7;
-    before = th;
-    const u = run / len;
-    for (let i = 0; i < L; i++) {
-      const [x, y, a] = way(i / L + u);
-      chain.move[i].set(x, y, 0, a);
-    }
-    for (const o of ends) o.rotation.z = -run / RB;
-    /* the car stands at x = 0: that is a quarter of the straight in from the left end */
-    const here = straight / 2 / len - u,
-      k = -1; // blocks come from the left
-    own = steer === null ? Math.min(1, own + dt * 1.2) : 0;
-    const goal = steer === null ? line(here) : steer * -k * SWING * 1.15;
-    z = still ? goal : damp(z, goal, steer === null ? 4 + own * 8 : 9, dt);
-    lean = still ? 0 : damp(lean, clamp(((z - was) / Math.max(dt, 0.001)) * 0.24, -0.38, 0.38), 10, dt);
-    was = z;
-    let over = 0;
-    BLOCKS.forEach(([a, side], i) => {
-      const [x, y, r] = way(a + u),
-        top = y > RB - 0.01,
-        near = top && Math.abs(x) < 1.6 && Math.abs(side * SWING - z) < 0.62;
-      if (near && !flat[i]) {
-        flat[i] = true;
-        rig.hits++;
+  const cross = i => ((((CONES[i] * long + run) % len) + len) % len) - BX; // where on the road a cone is; beyond the right end it is on its way back
+  const drive = ds => {
+    run += ds;
+    if (ds < 0) return; // only for a moment, while the pages change
+    const a = WAVE * (run - LATE),
+      mine = steer !== null,
+      z = mine ? steer * EDGE : -EDGE * Math.cos(a),
+      v = mine ? 0 : EDGE * WAVE * Math.sin(a),
+      bend = mine ? 0 : EDGE * WAVE * WAVE * Math.cos(a),
+      yaw = heading();
+    slope += (bend + 2 * EAGER * (v - slope) + EAGER * EAGER * (z - zf)) * ds;
+    slope = clamp(slope, Math.tan(yaw - LOCK), Math.tan(yaw + LOCK));
+    zf += slope * ds;
+    zr += Math.tan(yaw) * ds;
+    rollF += (ds * Math.hypot(1, slope)) / RE;
+    rollR += ds / Math.cos(yaw) / RE;
+    fore = REAR - LONG * Math.cos(yaw);
+    for (let i = 0; i < met.length; i++) {
+      const side = i & 2 ? -1 : 1,
+        n = i & 1,
+        out = side * (n ? zr : zf);
+      if (Math.abs(cross(i >> 1) - (n ? REAR : fore)) > MEET) met[i] = 0;
+      else if (!met[i]) {
+        met[i] = out > ROOM[n] ? 2 : 1;
+        if (met[i] > 1) rig.hits++;
       }
-      if (y < 0) flat[i] = false;
-      if (near) over = 1;
-      fall[i] = damp(fall[i], flat[i] ? 1 : 0, flat[i] ? 26 : 8, dt);
-      chain.move[L + i].set(x + fall[i] * 0.3, y - fall[i] * 0.25, 0, r - fall[i] * 1.35);
-    });
-    hop = damp(hop, over * 0.14, 16, dt);
-    frame.position.set(0, TOP + RW - 0.02 + hop, z);
-    frame.rotation.set(0, -lean * 0.9, 0);
-    engine.rotation.z = th * 3;
-    for (const { g, o, front } of wheels) {
-      if (front) g.rotation.y = -lean * 1.1;
-      o.rotation.z = run / RW;
+      if (met[i] === 1 && out > ROOM[n]) {
+        // a wheel cannot be pushed sideways into a cone that stands beside it
+        if (n) zr = side * ROOM[n];
+        else {
+          zf = side * ROOM[n];
+          slope = 0;
+        }
+      }
     }
-    tow.position.z = z;
+  };
+  for (let i = 0; i < 900; i++) drive(len / 450); // two rounds, so that the car is on its line when it is first seen
+  run = rollF = rollR = rig.hits = 0;
+
+  /* the tread of a wheel is this high above the road, d in front of its middle or behind it */
+  const under = d => (d >= RE ? 9 : d > 0 ? RE - Math.sqrt(RE * RE - d * d) : 0),
+    /* the outline of a cone, how far out and how high, with a little to spare */
+    OUT = [TIP + 0.02, 0.145, WAIST + 0.02, FOOT + 0.02],
+    HIGH = [TALL, 0.35, 0.1, 0.1],
+    /* a wheel at distance d: how far a cone lifts it that is as flat as it gets, and how much is left of the cone */
+    lifted = d => {
+      let m = 0;
+      for (let i = 0; i < 4; i++) m = Math.max(m, HIGH[i] * FLAT - under(d - OUT[i]));
+      return m;
+    },
+    squeezed = (d, up) => {
+      let m = 1;
+      for (let i = 0; i < 4; i++) m = Math.min(m, (under(d - OUT[i]) + up) / HIGH[i]);
+      return m;
+    };
+
+  rig.update = ({ w = 0, dt, still }) => {
+    /* whoever steers steps on the gas as well, unless the road is fast already */
+    gas = damp(gas, steer === null ? 0 : 1, 4, dt);
+    const ds = w * dt * SPEED * (1 + 1.4 * gas * Math.min(1, 1 / Math.abs(w || 1))),
+      n = Math.ceil(Math.abs(ds) / 0.04);
+    for (let i = 0; i < n; i++) drive(ds / n);
+    for (let i = 0; i < LINKS; i++) way(i * long + run, RB, chain.move[i]);
+    for (const o of ends) o.rotation.z = -run / RB;
+
+    /* a wheel on a cone lifts its whole side of the car */
+    let up = 0,
+      side = 0;
+    for (let i = 0; i < met.length; i++)
+      if (met[i] > 1) {
+        const h = lifted(Math.abs(cross(i >> 1) - (i & 1 ? REAR : fore)));
+        if (h > up) {
+          up = h;
+          side = i & 2 ? -1 : 1;
+        }
+      }
+    for (let i = 0; i < cones.length; i++) {
+      let k = 1;
+      for (let n = 0; n < 2; n++)
+        if (met[i * 2 + n] > 1)
+          k = Math.min(k, squeezed(Math.abs(cross(i) - (n ? REAR : fore)), (i & 1 ? -1 : 1) === side ? up : 0));
+      const o = cones[i];
+      way(CONES[i] * long + run, RB + FACE, spot);
+      o.position.set(spot.x, spot.y, i & 1 ? -AT : AT);
+      o.rotation.z = spot.w;
+      o.scale.y = Math.max(FLAT, k);
+    }
+
+    const yaw = heading(),
+      y = BY + RB + FACE + RE + up / 2,
+      a = Math.asin((RAIL - y) / ARM),
+      x = BX - ARM * Math.cos(a);
+    tow.position.set(BX, RAIL, zr);
+    tow.rotation.z = a;
+    frame.position.set(x - Math.cos(yaw), y, zr + Math.sin(yaw));
+    frame.rotation.set((-side * up) / 1.72, yaw, 0);
+    back.rotation.z = rollR;
+    turning.rotation.z = P.mesh(MESH, rollR, 14, 12);
+    /* on a road that stands still the wheels turn to where somebody steers, and wait */
+    idle = still ? 1 : damp(idle, Math.abs(w) < 0.05 && steer !== null ? 1 : 0, 8, dt);
+    const want = Math.atan(slope) - yaw,
+      aim = steer === null ? want : want + (steer * 0.9 * LOCK - want) * idle;
+    turned = still ? aim : damp(turned, aim, 16, dt);
+    for (const { g, o } of steered) {
+      g.rotation.y = turned;
+      o.rotation.z = rollF;
+    }
   };
   return rig;
 }
