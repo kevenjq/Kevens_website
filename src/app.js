@@ -773,6 +773,7 @@ const minis = $$('article'),
     camera: { iris: 'OpenCV sees a face', body: 'App in KivyMD', lock: 'Accounts in MySQL' },
     car: { car: 'You steer', road: 'The track, in pygame', arm: 'Holds the car' },
     tailor: { sheet: 'The CV', needle: 'Takes in what is too wide', scissors: 'Cut off what does not belong' },
+    archive: { files: 'Never leave the house', eye: 'Looks it up itself', plug: 'Plugged in nowhere' },
     houses: { beach: 'Beach houses', nature: 'Nature houses', city: 'Apartments' },
   };
 let cur = 0;
@@ -1192,12 +1193,31 @@ function hands() {
   let d = null,
     grip = 0;
   addEventListener('pointermove', at, { passive: true });
-  const car = () => gear === 'projects' && minis[cur].dataset.mini === 'car' && stage.rig.minis?.[cur];
+  const car = () => gear === 'projects' && minis[cur].dataset.mini === 'car' && stage.rig.minis?.[cur],
+    /* a hand on the car steers it, a hand beside it does what it does to every machine */
+    grab = e => {
+      const k = car(),
+        s = k && stage.spot(k.anchors.car);
+      return s && Math.hypot(s.x - e.clientX, s.y - e.clientY) < stage.now.px * 1.3 ? k : null;
+    },
+    /* right is where the visitor sees it, also when the machine has been turned round */
+    drive = (k, v) => k.steer(stage.cam.matrixWorld.elements[8] > 0 ? -v : v);
   c.addEventListener('pointerdown', e => {
     if (e.button || e.ctrlKey || !e.isPrimary || !stage.rig) return; // a menu opens, or a second finger enlarges the picture
     at(e);
     const loose = e.pointerType === 'touch' ? 13 : 5; // a finger is not as still as a mouse
-    d = { x: e.clientX, x0: e.clientX, y0: e.clientY, t: performance.now(), far: 0, side: 0, loose, id: e.pointerId };
+    d = {
+      x: e.clientX,
+      x0: e.clientX,
+      y0: e.clientY,
+      t: performance.now(),
+      far: 0,
+      side: 0,
+      loose,
+      id: e.pointerId,
+      car: grab(e),
+    };
+    if (d.car) drive(d.car, stage.ptr.x * 1.5);
     try {
       c.setPointerCapture(e.pointerId);
     } catch {
@@ -1205,7 +1225,7 @@ function hands() {
     }
     /* every machine runs faster while it is held; moving the hand turns it instead */
     clearTimeout(grip);
-    grip = setTimeout(() => d && d.side <= d.loose && !car() && stage.hold(true), 240);
+    grip = setTimeout(() => d && d.side <= d.loose && !d.car && stage.hold(true), 240);
     if (gear === 'keven' && stage.rig.letters) {
       stage.hold(true);
       const L = stage.rig.letters
@@ -1224,9 +1244,8 @@ function hands() {
     d.x = e.clientX;
     d.side = Math.max(d.side, Math.abs(e.clientX - d.x0));
     d.far = Math.max(d.far, Math.hypot(e.clientX - d.x0, e.clientY - d.y0));
-    const k = car();
-    if (k) {
-      k.steer(stage.ptr.x * 1.5);
+    if (d.car) {
+      drive(d.car, stage.ptr.x * 1.5);
       return;
     }
     const steep = e.pointerType === 'touch' && !stage.turn.drag && Math.abs(e.clientY - d.y0) > Math.abs(e.clientX - d.x0); // a swipe, not a twist
@@ -1244,6 +1263,7 @@ function hands() {
     scraper: m => m.want((m.wish = ((m.wish ?? 0) + 1) % 3)),
     camera: m => m.look(),
     tailor: m => m.tap(),
+    archive: m => m.tap(),
     houses: m => m.tap(),
   };
   const up = e => {
@@ -1299,7 +1319,7 @@ function hands() {
     if (e.key === 'Enter' && e.target.closest?.('#gate')) typed = performance.now();
     const k = car();
     if (k && /^Arrow(Left|Right)$/.test(e.key) && !e.target.closest('#gate')) {
-      k.steer(e.key === 'ArrowLeft' ? -1 : 1);
+      drive(k, e.key === 'ArrowLeft' ? -1 : 1);
       e.preventDefault();
       return;
     }

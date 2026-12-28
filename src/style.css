@@ -244,10 +244,13 @@ input[type='range']::-moz-range-thumb {
   list-style: none;
   padding: 0;
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 34px));
+  display: flex;
   gap: 5px;
   justify-content: center;
+}
+#line li {
+  flex: 0 1 34px;
+  min-width: 0;
 }
 #line button {
   padding: 0;
@@ -272,9 +275,16 @@ input[type='range']::-moz-range-thumb {
   height: auto;
   stroke-width: 2.1;
 }
-@container belt (max-width: 339px) {
+/* five above four where one row would make them too small for a finger */
+@container belt (max-width: 395px) {
   #line {
-    grid-template-columns: repeat(4, minmax(0, 34px));
+    flex-wrap: wrap;
+    max-width: 180px;
+    margin: 0 auto;
+  }
+  #line li {
+    flex: none;
+    width: 32px;
   }
 }
 #line button:hover {
