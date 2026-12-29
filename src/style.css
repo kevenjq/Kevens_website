@@ -1006,8 +1006,9 @@ html.drive body {
 .drive main > section {
   display: none;
   border: 0;
-  padding: 6px var(--gut) 210px;
+  padding: 6px var(--gut) 20px;
   max-width: calc(620px + var(--gut) * 2);
+  scroll-margin-top: calc(-1 * var(--start, 0px)); /* see begin() */
 }
 .drive main > section.on {
   display: block;
@@ -1491,6 +1492,19 @@ html.drive body {
   padding: 5px 9px;
   white-space: nowrap;
   will-change: transform;
+}
+/* two columns of names that are together wider than the window */
+@media (max-width: 349px) {
+  .tag {
+    max-width: calc(50vw - 6px);
+    white-space: normal;
+  }
+}
+@media (max-width: 739px) and (max-height: 560px) and (orientation: landscape) {
+  .tag {
+    max-width: calc(23vw - 6px);
+    white-space: normal;
+  }
 }
 .tag.btn {
   pointer-events: auto;
@@ -2063,6 +2077,19 @@ html.drive body {
 .cue:hover {
   background: none;
 }
+@media (max-width: 979px) {
+  .cue {
+    transition: opacity 0.2s;
+  }
+  .cue.cut:not(:focus-visible) {
+    opacity: 0; /* the edge of the window would cut through its words */
+  }
+}
+@media (max-width: 379px) {
+  .cue {
+    gap: 5px;
+  }
+}
 .cue:hover span {
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -2338,9 +2365,6 @@ html.drive body {
   .plate div {
     grid-template-columns: 5.2em 1fr;
   }
-  .drive main > section {
-    padding-bottom: 92px;
-  }
 }
 /* on a phone the arrows stand beside the robot, so that the icons have the whole width */
 @media (max-width: 619px) {
@@ -2357,7 +2381,7 @@ html.drive body {
   }
   .drive .belt > button {
     position: fixed;
-    top: calc(var(--split) * 0.5 + 34px);
+    top: min(calc(var(--split) * 0.5 + 34px), calc(var(--split) - 108px)); /* clear of the button at the robot's feet */
     width: 38px;
     min-height: 44px;
   }
@@ -2377,9 +2401,12 @@ html.drive body {
   .drive .gate.tucked {
     transform: scale(0.28);
   }
-  /* the last line ends before it */
+  /* the last lines end before it */
   .drive #contact .note {
     padding-right: 66px;
+  }
+  .drive main > section > .further {
+    max-width: calc(100% - 62px);
   }
   /* the names of the parts need the edges */
   .drive:has(#apart[aria-pressed='true']) .belt > button {
@@ -2571,7 +2598,7 @@ html.drive body {
     border-left: var(--line) solid var(--ink);
   }
   .drive main > section {
-    padding-bottom: 80px;
+    padding-bottom: 14px;
   }
 }
 /* a small phone lying on its side: the bar has a line of its own, above the robot */
@@ -2597,6 +2624,155 @@ html.drive body {
   *:after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* a project is seen whole, so that one scroll brings the next one */
+@media (max-width: 979px) and (max-height: 1060px) {
+  .drive #projects.on {
+    padding-top: 14px;
+  }
+  .drive #projects h2 {
+    font-size: min(30px, calc((100vw - 2 * var(--gut)) / 10.8)); /* in one line */
+    margin-bottom: 10px;
+  }
+  .drive article.on {
+    padding: 13px 18px 16px;
+  }
+  .drive article h3 {
+    font-size: 22px;
+    margin-bottom: 0.14em;
+  }
+  .drive article .meta {
+    font-size: 14px;
+    margin-bottom: 0.45em;
+  }
+  .drive article :is(.m, .solver) {
+    font-size: 15.5px;
+    line-height: 1.42;
+    margin-bottom: 0.65em;
+  }
+  .drive article .made {
+    margin-bottom: 0.65em;
+  }
+  .drive article .links {
+    margin-top: 0.7em;
+  }
+  .drive article .solver {
+    margin-bottom: 1em;
+  }
+  /* the longest box: its text already says Python */
+  .drive article[data-mini='queens'] .made {
+    display: none;
+  }
+  .drive #projects > .further {
+    margin-top: 11px;
+  }
+}
+/* the date, and the line that leads to the button, in one line each where that is possible */
+@media (max-width: 619px) and (max-height: 1060px) {
+  .drive article .meta {
+    font-size: clamp(13px, calc((100vw - 2 * var(--gut) - 38px) / 24.2), 14px);
+  }
+  .drive article .try {
+    font-size: clamp(14px, calc((100vw - 2 * var(--gut) - 38px) / 22.9), 15.5px);
+  }
+}
+@media (min-width: 620px) and (max-width: 979px) and (min-height: 561px) and (max-height: 1060px) {
+  .drive #projects h2 {
+    font-size: min(30px, calc((100vw - 280px - 2 * var(--gut)) / 10.8)); /* 12 px for a scrollbar that takes room */
+  }
+}
+/* where the bars of the browser take their share */
+@media (max-width: 719px) and (max-height: 860px), (max-width: 979px) and (max-height: 645px) {
+  .drive article.on {
+    padding: 10px 16px 14px;
+  }
+  .drive article h3 {
+    font-size: 21px;
+    margin-bottom: 0.08em;
+  }
+  .drive article .meta {
+    margin-bottom: 0.3em;
+  }
+  .drive article .m {
+    margin-bottom: 0.5em;
+  }
+  .drive article .solver {
+    margin-bottom: 0.8em;
+  }
+  .drive article .made {
+    margin-bottom: 0.5em;
+  }
+  .drive article .links {
+    margin-top: 0.55em;
+  }
+}
+@media (max-width: 979px) and (max-height: 560px) and (orientation: landscape) {
+  .drive #projects h2 {
+    font-size: min(30px, calc((54vw - 12px - 2 * var(--gut)) / 10.8));
+  }
+}
+
+@media (max-width: 979px) and (max-height: 1060px) {
+  .drive article > .made:last-child {
+    margin-bottom: 0;
+  }
+}
+/* the smallest usual phones */
+@media (max-width: 379px) and (max-height: 700px) {
+  .drive article h3 {
+    font-size: 20px;
+  }
+  .drive article :is(.m, .solver) {
+    line-height: 1.38;
+  }
+  .drive article .links {
+    margin-top: 0.4em;
+  }
+}
+
+/* the contacts as well: as many of them at once as there is room for */
+@media (max-width: 979px) and (max-height: 1000px) {
+  .drive #contact .lead {
+    font-size: 17px;
+    line-height: 1.35;
+    margin-bottom: 0.5em;
+  }
+  .drive .reach {
+    margin-block: 0.4em;
+  }
+  .drive .reach li {
+    padding-block: 0.4em;
+  }
+  .drive .reach a::after {
+    inset: -6.5px -8px; /* what a finger may hit ends halfway to the next one */
+  }
+  .drive #contact .note {
+    margin-bottom: 0;
+  }
+  .drive #contact > .further {
+    margin-top: 10px;
+  }
+}
+@media (min-width: 620px) and (max-width: 979px) and (max-height: 1000px) {
+  .drive .reach li {
+    padding-block: 0.25em;
+  }
+  .drive .reach a::after {
+    inset: -4.5px -8px;
+  }
+}
+@media (min-width: 620px) and (max-width: 979px) and (min-height: 760px) and (max-height: 1000px) {
+  .drive .reach li {
+    min-height: 35px;
+    padding-block: 0;
+  }
+  .drive .reach li:has(.small) {
+    min-height: 46px;
+  }
+  .drive .reach a::after {
+    inset: -6.5px -8px;
   }
 }
 
@@ -2716,6 +2892,9 @@ html.drive body {
   }
   .drive .reach li {
     padding-block: 0.25em;
+  }
+  .drive .reach a::after {
+    inset: -5px -8px;
   }
   .drive .pile > li > .head > button {
     --size: calc(29px - var(--deep, 0) * 1.6px);

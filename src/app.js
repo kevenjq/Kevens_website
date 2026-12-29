@@ -59,7 +59,7 @@ class Pile {
     this.heads = $$(':scope>li>.head>button', list);
     this.n = this.heads.length;
     this.heads.forEach((b, i) => (b.onclick = () => stage && deal(i)));
-    list.addEventListener('transitionend', () => stage && this.dodge()); // a slow phone is not done when the clock says so
+    list.addEventListener('transitionend', () => stage && (this.fits ? this.keep() : this.dodge())); // a slow phone is not done when the clock says so
   }
   lay(n) {
     this.at = n;
@@ -402,6 +402,11 @@ function columns(list, R) {
       p.box = [x, y];
       y += h + 9;
     }
+    /* one that had to give way to a button pushes those above it up */
+    for (let i = group.length - 1; i > 0; i--) {
+      const [a, b] = [group[i - 1].p, group[i].p];
+      a.box[1] = Math.min(a.box[1], b.box[1] - a.h - 9);
+    }
   }
 }
 function pinned() {
@@ -481,7 +486,7 @@ function share(W, H) {
   if (here === 'facts') return H < 600 && W < 620 ? '70%' : '66%'; // the sign needs room, its page has few words
   if (here === 'skills') return Math.round(Math.min((H < 640 ? 0.4 : 0.44) * H, 0.56 * W + 82)) + 'px'; // a train is long and low
   if (W >= 620) return here === 'experience' ? '44%' : '51%'; // the piles need the room
-  if (here === 'projects') return 'calc(44% + 40px)'; // the bar with all the robots stands above them
+  if (here === 'projects') return `calc(44% + ${H > 500 && H < 760 ? 14 : 40}px)`; // the bar with all the robots stands above them. In a low window the words need the room
   if (here !== 'keven') return '44%';
   /* on the first page all of them must be in sight and clear of the gear stick; the machine takes the rest */
   const p = $('#keven>p:not(.lead,.further)');
@@ -558,6 +563,7 @@ function layout() {
   if (gear === 'original') rear.place();
   if (gear === 'facts') board.fit();
   STOPS[gear]?.pile?.dodge();
+  if (gear === 'projects' && m.scrollTop < Math.max(home, minis[cur].offsetTop - 4) + 3) begin(); // nobody has scrolled into the card yet, and now there is more room, or less
   how.place();
 }
 
@@ -597,7 +603,7 @@ async function go(next, quick) {
     if (on) [...s.children].forEach((c, i) => c.style.setProperty('--i', Math.min(i, 9)));
   });
   root.dataset.gear = next;
-  $('main').scrollTop = 0;
+  begin();
   $('main').classList.remove('held');
   trip.look();
   if (performance.now() - typed < 2500) $(`#${next} :is(h1,h2)`)?.focus({ preventScroll: true });
@@ -908,12 +914,24 @@ const PAGES = ['keven', 'facts', 'projects', 'experience', 'skills', 'contact', 
     if (gear === 'projects') {
       const c = minis[cur].getBoundingClientRect(),
         b = m.getBoundingClientRect();
-      if (dir > 0 ? c.bottom - 25 <= b.bottom : c.top >= b.top - 4) return true; // the card is read: what lies around it does not matter
+      if (dir > 0 ? c.bottom - (m.scrollTop > home + 1 ? 15 : 28) <= b.bottom : c.top >= b.top - 4 || m.scrollTop <= home) return true; // the card is read, down to its button: what lies around it does not matter
     }
     if (dir < 0) return m.scrollTop <= (few || 1);
     if (cue && cue.getBoundingClientRect().bottom <= innerHeight + 10) return true; // on phones and tablets: as soon as one can read what comes next
     return m.scrollTop + m.clientHeight >= m.scrollHeight - (few || 30); // a last line of margin is not worth a movement of its own
   };
+/* Where a text begins: at its top. But if a project does not fit below the heading, down to its lower edge, the heading gives way:
+   then one sees the whole card, and one scroll leads on. On a wide screen it stands beside the machine and has room enough */
+let home = 0;
+const begin = () => {
+  const m = $('main'),
+    c = gear === 'projects' && innerWidth < 980 && minis[cur],
+    free = c ? m.clientHeight - c.offsetHeight : 0, // the room above and below it
+    air = Math.max(4, Math.min(10, free - 9)) - (free < -13 && free >= -24 ? -free - 13 : 0); // a little too long: rather its upper edge is cut than its button
+  m.scrollTop = c && c.offsetTop + 3 > free ? c.offsetTop - air : 0;
+  home = m.scrollTop;
+  root.style.setProperty('--start', home + 'px'); // the browser goes there as well, when somebody opens the address or presses the same gear again
+};
 const zoomed = () => visualViewport?.scale > 1.05, // then a hand moves the picture, not the page
   slid = () => visualViewport?.offsetTop || 0;
 let rest = 0, // no second turn before this moment
@@ -937,7 +955,7 @@ function turn(dir, sure, finger, at) {
     rest = now + (finger ? 140 : 240);
     soon = sure ? now + 400 : rest; // a key that is held down goes on in steps
     STOPS[gear].go(next(dir));
-    if (!STOPS[gear].pile) $('main').scrollTop = 0;
+    if (small()) $('#gate').classList.add('tucked'); // under a thumb that scrolls there should be no stick
     went = dir;
     return true;
   }
@@ -954,7 +972,7 @@ function turn(dir, sure, finger, at) {
   }
   went = dir;
   soon = now + 400;
-  if (small()) $('#gate').classList.add('tucked'); // under a thumb that scrolls there should be no stick
+  if (small()) $('#gate').classList.add('tucked');
   return true;
 }
 function scrolling() {
@@ -970,6 +988,7 @@ function scrolling() {
     soft = 9, // and the gentlest one after that
     since = 0, // when this movement turned the page
     goal = 0, // where the text glides to
+    end = 0, // since when a long text has been at its end within this movement
     thaw = 0,
     calmDown = 0;
   /* a movement that began while the old text was still rolling cannot be cancelled any more: then the new text stands still until it is over */
@@ -983,10 +1002,10 @@ function scrolling() {
       clearTimeout(thaw);
       thaw = setTimeout(melt, 260);
     },
-    /* after a swipe the next text begins at its top: the last bit of the swing does not count */
+    /* after a swipe the next text begins where it should: the last bit of the swing does not count */
     settle = () => {
       if (!thaw || STOPS[gear]?.pile) return;
-      m.scrollTop = 0;
+      m.scrollTop = home;
       requestAnimationFrame(settle);
     };
   /* the machine feels the hand before it lets go: pulled at, it comes loose. Not where it stays, and only the next robot or part comes */
@@ -1016,7 +1035,7 @@ function scrolling() {
         if (thaw) melt();
         spent = false;
         early = gear === 'facts' && dir > 0 && now < rest;
-        peak = 0;
+        peak = end = 0;
         soft = 9;
       }
       t = now;
@@ -1026,6 +1045,14 @@ function scrolling() {
       if (spent) {
         if (!e.cancelable) freeze();
         return;
+      }
+      /* whoever goes on turning at the end of a long text gets on after a moment. A glide that dies away does not */
+      if (!armed) {
+        end = edge(dir) ? end || now : 0;
+        if (end && now - end > 600 && flow > 0.8 * peak) {
+          armed = true;
+          sum = 0;
+        }
       }
       if (!armed) {
         /* over the machine the text glides as it does under the hand */
@@ -1041,7 +1068,8 @@ function scrolling() {
         armed = false;
         spent = true;
         since = now;
-        goal = sum = 0;
+        sum = 0;
+        goal = m.scrollTop;
         if (!e.cancelable) freeze();
       } else pull(dir, early ? 0 : sum / 80);
       clearTimeout(calmDown);
@@ -1060,7 +1088,7 @@ function scrolling() {
     e => {
       q = null;
       if (stage) stage.pull = 0;
-      if (!driving() || e.touches.length > 1 || gate.drag || e.target.closest?.('#rear,#how,input')) return; // on the plate of the stick a swipe counts, on its ball it moves the stick
+      if (!driving() || e.touches.length > 1 || gate.drag || e.target.closest?.('#rear,#how')) return; // on the plate of the stick a swipe counts, on its ball it moves the stick
       const a = e.touches[0];
       q = {
         x: a.clientX,
@@ -1071,6 +1099,7 @@ function scrolling() {
         z: slid(),
         over: !m.contains(e.target),
         held: m.classList.contains('held'),
+        board: e.target.closest?.('#n')?.value, // a swipe may begin on the slider, and then it moves it, too
       };
     },
     { passive: true },
@@ -1108,7 +1137,9 @@ function scrolling() {
       if (far && (dy > 0 ? q.down : q.up) && Math.abs(slid() - q.z) < 4 && turn(Math.sign(dy), false, true)) {
         freeze();
         settle();
-      }
+        if (q.board) solver.size(+q.board);
+      } else if (gear === 'projects' && m.scrollTop > 0 && m.scrollTop < home)
+        m.scrollTo({ top: m.scrollTop < home / 2 ? 0 : home, behavior: still() ? 'auto' : 'smooth' }); // never half a heading
       q = null;
     },
     { passive: true },
@@ -1123,6 +1154,11 @@ const beam = () => {
   );
   return e;
 };
+/* as long as it is not wholly in sight, nobody can read it: see .cut */
+const sight = new IntersectionObserver(
+  list => list.forEach(e => e.target.classList.toggle('cut', e.intersectionRect.height < e.boundingClientRect.height - 16)),
+  { root: $('main'), threshold: [0, 0.2, 0.4, 0.6, 0.75, 0.8, 0.9, 1] },
+);
 const cues = PAGES.slice(0, -1).map(g => {
   const b = el(
     'button',
@@ -1131,13 +1167,14 @@ const cues = PAGES.slice(0, -1).map(g => {
     el('span'),
   );
   $('#' + g).append(el('p', { className: 'further m' }, b));
+  sight.observe(b);
   return b;
 });
 function say() {
   cues.forEach((b, i) => {
     const g = PAGES[i],
       name = g === 'projects' ? minis[cur + 1]?.querySelector('h3') : STOPS[g]?.pile.heads[STOPS[g].at() + 1]?.querySelector('b');
-    b.lastChild.textContent = name ? 'Scroll on: ' + name.textContent : CUES[g];
+    name ? b.lastChild.replaceChildren('Scroll on: ', ...name.cloneNode(true).childNodes) : (b.lastChild.textContent = CUES[g]); // with what must not be torn apart in it
   });
   trip.look();
 }
@@ -1159,8 +1196,8 @@ const trip = {
     } else if (gear) {
       const i = PAGES.indexOf(gear),
         m = $('main'),
-        room = m.scrollHeight - m.clientHeight,
-        part = room > 40 && PAGES[i + 1] ? (0.8 * m.scrollTop) / room : 0; // a long text counts, but only the next page makes it whole
+        room = m.scrollHeight - m.clientHeight - home,
+        part = room > 40 && PAGES[i + 1] ? (0.8 * Math.max(0, m.scrollTop - home)) / room : 0; // a long text counts, but only the next page makes it whole
       const from = sum(PAGES.slice(0, i));
       this.goal = (from + (STOPS[gear]?.at() || 0) + part) / sum(ROAD);
       this.box.style.setProperty('--from', (from / sum(ROAD)).toFixed(4)); // from here on it is this page, whose paint could not be seen on itself
@@ -1234,10 +1271,10 @@ async function pick(i) {
   straight();
   const was = cur;
   cur = (i + minis.length) % minis.length;
-  if (was !== cur) $('main').scrollTop = 0;
   if (solver.busy) solver.size(solver.n);
   solver.stop();
   minis.forEach((m, k) => m.classList.toggle('on', k === cur));
+  if (was !== cur) begin();
   say();
   $$('#line button').forEach((b, k) => b.setAttribute('aria-current', k === cur));
   take(false);
@@ -1284,11 +1321,15 @@ async function take(on) {
 }
 $('#prev').onclick = () => pick(cur - 1);
 $('#next').onclick = () => pick(cur + 1);
+$('#belt').addEventListener('click', e => e.detail && document.activeElement.blur()); // pressed by hand it does not keep the space bar to itself
 $('#apart').onclick = () => {
   take($('#apart').getAttribute('aria-pressed') !== 'true');
   sound.snap(3);
 };
-before.projects = () => minis.forEach((m, k) => m.classList.toggle('on', k === cur)); // the words do not wait for the machine
+before.projects = () => {
+  minis.forEach((m, k) => m.classList.toggle('on', k === cur)); // the words do not wait for the machine
+  begin();
+};
 let wall = 0;
 enter.projects = () => {
   wall = setTimeout(() => root.classList.add('walled'), still() ? 0 : 420);
@@ -1830,11 +1871,12 @@ function hands() {
       e.preventDefault();
       return;
     }
-    if (/^(Arrow|Page)(Down|Up)$/.test(e.key)) {
-      const dir = e.key.endsWith('Down') ? 1 : -1;
+    const space = e.key === ' ' && gear !== 'keven' && gear !== 'facts' && !e.target.closest?.('button,a');
+    if (space || /^(Arrow|Page)(Down|Up)$/.test(e.key)) {
+      const dir = (space ? !e.shiftKey : e.key.endsWith('Down')) ? 1 : -1;
       if (!edge(dir))
         $('main').scrollBy({
-          top: dir * (e.key.startsWith('Page') ? $('main').clientHeight * 0.85 : 80),
+          top: dir * (space || e.key.startsWith('Page') ? $('main').clientHeight * 0.85 : 80),
           behavior: still() ? 'auto' : 'smooth',
         });
       else if (!e.repeat) {
@@ -1944,7 +1986,7 @@ if (gl) {
     addEventListener('resize', () => {
       clearTimeout(pause);
       pause = setTimeout(() => {
-        if (innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 120) return; // only the bars of the browser came or went
+        if (matchMedia('(pointer: coarse)').matches && innerWidth === size[0] && Math.abs(innerHeight - size[1]) < 120) return; // on a phone: only the bars of the browser came or went
         size = [innerWidth, innerHeight];
         if (onSheet()) return;
         STOPS[gear]?.pile?.keep();
@@ -1955,7 +1997,7 @@ if (gl) {
     $('main').addEventListener(
       'scroll',
       e => {
-        if (small() && e.target.scrollTop > 24) $('#gate').classList.add('tucked');
+        if (small() && e.target.scrollTop > home + 24) $('#gate').classList.add('tucked');
         trip.look();
         STOPS[gear]?.pile?.dodge();
       },
