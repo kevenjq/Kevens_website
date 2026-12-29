@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import svgr from 'vite-plugin-svgr'
+import cv from './cv.plugin'
 
 /* Everything comes from this site itself: the browser refuses anything else. Only in the build, because the dev server needs inline scripts. */
 const policy: Plugin = {
@@ -24,7 +25,7 @@ const policy: Plugin = {
 export default defineConfig({
   appType: 'mpa', // an unknown address is a 404 here too, as on the real server
   base: './',
-  plugins: [react(), tailwindcss(), svgr(), policy],
+  plugins: [react(), tailwindcss(), svgr(), policy, cv()],
   build: {
     target: 'es2022',
     cssTarget: ['safari16', 'chrome107', 'firefox110'], // these do not know nested rules yet

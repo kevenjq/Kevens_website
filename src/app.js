@@ -285,6 +285,74 @@ function only() {
   tint(BLUE);
   follow();
 }
+/* ---------- the CV ----------
+   Every link to it is a plain link to the PDF, for a click with a key held down and for old browsers. Else it opens right here,
+   in a window that comes with the first click (src/cv.js). It has an address of its own, #cv: so it can be sent to somebody,
+   and the browser's way back closes it */
+const cv = {
+  it: null,
+  way: false, // the browser's way back leads out of it
+  /* one request for all who ask: a second one would not wait for the style that is still on its way */
+  load() {
+    return (this.ready ||= import('./cv.js').catch(e => {
+      this.ready = null; // the next click tries again
+      throw e;
+    }));
+  },
+  async show(from, linked, keys) {
+    if (this.it?.box.open) return;
+    let make;
+    try {
+      make = (await this.load()).default;
+      if (!make) throw 0;
+    } catch {
+      return location.assign('cv.pdf'); // the file itself needs none of this
+    }
+    this.it ||= make({ still, click: () => sound.click(), gone: () => this.gone() });
+    if (!getComputedStyle(this.it.box).getPropertyValue('--night')) return location.assign('cv.pdf'); // its style got lost on the way
+    const here = location.hash === '#cv';
+    if (this.it.box.open || (linked && !here)) return; // clicked twice, or gone elsewhere in the meantime
+    this.way = here && !!history.state?.cv; // after a reload, or a step forward, there is a page to go back to
+    if (!here)
+      try {
+        history.scrollRestoration = 'manual'; // the way back moves nothing, and leaves the keyboard where it is
+        history.pushState({ cv: true }, '', '#cv');
+        this.way = true;
+      } catch {
+        /* then it has no address */
+      }
+    this.name = document.title;
+    document.title = 'CV, Keven Quevedo'; // and what a printer calls it
+    this.it.open(from, keys);
+    if (this.it.box.offsetWidth >= innerWidth) stage?.rest(true); // it covers all of the machine
+  },
+  gone() {
+    stage?.rest(onSheet());
+    if (document.title.startsWith('CV,')) document.title = this.name;
+    if (location.hash !== '#cv') return;
+    if (this.way) history.back();
+    else address(onSheet() && gl ? 'blueprints' : gear || 'keven');
+  },
+  /* the tab is called after the CV while it is open, and after the page again when it is closed */
+  title(t) {
+    if (this.it?.box.open) this.name = t;
+    else document.title = t;
+  },
+};
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('[data-cv]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.HTMLDialogElement?.prototype.showModal) return;
+  e.preventDefault();
+  cv.show($('svg', a) || a, false, !e.detail);
+});
+addEventListener('hashchange', () => {
+  if (location.hash === '#cv') return cv.show(null, true);
+  cv.it?.shut();
+  history.scrollRestoration = 'auto';
+});
+/* a hand on its way there: then the window is there before the click */
+for (const t of ['pointerover', 'focusin'])
+  document.addEventListener(t, e => e.target.closest?.('[data-cv]') && cv.load().catch(() => {}), { passive: true });
 /* sound belongs to the machine: silence on the plain page and in a tab nobody looks at */
 const hush = () => sound.c?.[sound.on && !document.hidden && root.classList.contains('drive') ? 'resume' : 'suspend']();
 document.addEventListener('visibilitychange', hush);
@@ -522,7 +590,7 @@ async function go(next, quick) {
   gear = next;
   tags();
   how.tip();
-  document.title = GEARS[next].n ? `${GEARS[next].n}, Keven Quevedo` : title;
+  cv.title(GEARS[next].n ? `${GEARS[next].n}, Keven Quevedo` : title);
   $$('main>section').forEach(s => {
     const on = s.id === next;
     s.classList.toggle('on', on);
@@ -1408,9 +1476,17 @@ leave.skills = async () => whole(await stage.get('skills'));
 leave.contact = async () => (await stage.get('keys')).paper(0);
 enter.contact = rig => {
   setTimeout(() => gear === 'contact' && rig.paper(0.6), still() ? 0 : 1500);
-  const links = $$('.reach a');
-  tags(
-    links.map((a, i) => {
+  const links = $$('.reach a[target], #mail'),
+    /* the paper between the tyres is the CV. A hand on it, and they push it a bit further */
+    sheet = el('a', { className: 'hit', href: 'cv.pdf', tabIndex: -1, title: 'My CV' }),
+    push = on => gear === 'contact' && rig.paper(on ? 0.7 : 0.6);
+  sheet.dataset.cv = '';
+  for (const a of [sheet, $('.reach [data-cv]')]) {
+    a.onpointerenter = () => push(true);
+    a.onpointerleave = () => push(false);
+  }
+  tags([
+    ...links.map((a, i) => {
       const h = el('a', { className: 'hit', href: a.href, tabIndex: -1 });
       if (i) Object.assign(h, { target: '_blank', rel: 'noopener' });
       h.onpointerenter = () => rig.hover?.(i);
@@ -1429,7 +1505,9 @@ enter.contact = rig => {
       };
       return { at: rig.anchors['k' + i], node: h, on: true };
     }),
-  );
+    { at: rig.anchors.paper, node: sheet, on: true, down: 0.95 },
+    { at: rig.anchors.paper, text: 'My CV', on: true, down: -0.55, click: () => sheet.click() },
+  ]);
   layout();
   links.forEach((a, i) => {
     a.onpointerenter = () => rig.hover?.(i);
@@ -1706,6 +1784,7 @@ function hands() {
   c.addEventListener('pointercancel', up);
   c.addEventListener('lostpointercapture', up);
   addEventListener('keydown', e => {
+    if (cv.it?.box.open) return;
     if (e.key === 'Escape' && onSheet()) return sheets(false);
     if (
       e.metaKey ||
@@ -1805,6 +1884,7 @@ $('#skip').onclick = () => {
 /* ---------- paper gets the plain page ---------- */
 let paper = false;
 addEventListener('beforeprint', () => {
+  if (cv.it?.box.open) return; // it prints itself
   paper = root.classList.contains('drive');
   if (paper) sheets(true, true);
 });
@@ -1885,9 +1965,10 @@ if (gl) {
     window.site = { stage, gate, go, sound };
     addEventListener('hashchange', () => {
       const g = location.hash.slice(1) || 'keven';
+      if (g === 'cv') return;
       if (g === 'blueprints') onSheet() || sheets(true);
       else if (onSheet())
-        sheets(false, false, Object.hasOwn(GEARS, g) ? g : 'keven'); // the browser's way back
+        stage.r.getContext().isContextLost() || sheets(false, false, Object.hasOwn(GEARS, g) ? g : 'keven'); // the browser's way back, if there is a machine to go back to
       else go(g);
     });
     /* the graphics card has given up. If it does not come back soon, the sheets take over */
@@ -1910,6 +1991,8 @@ if (gl) {
         await stage.get(r).catch(() => {});
         if (r === 'robot') $$('.parts img').forEach(i => (i.loading = 'eager')); // so that no card comes without its picture
       }
+      await idle();
+      if (!navigator.connection?.saveData) cv.load().catch(() => {});
     })();
   };
   /* if a file does not arrive, the plain page takes over */
@@ -1921,3 +2004,4 @@ if (gl) {
   };
   fonts.then(start).catch(plain);
 } else only();
+if (location.hash === '#cv') cv.show(null, true); // somebody was given the link to it: it does not wait for the machine

@@ -836,6 +836,35 @@ h2:focus {
   position: absolute;
   inset: -11px -8px;
 }
+/* a link that looks like the button above it */
+.reach a.small {
+  font:
+    600 14.5px/1.1 'Instrument Sans',
+    system-ui,
+    sans-serif;
+  display: inline-grid;
+  place-items: center;
+  color: var(--white);
+  background: var(--grab);
+  border: var(--line) solid var(--ink);
+  border-radius: 11px;
+  text-decoration: none;
+  transition:
+    transform 0.09s,
+    box-shadow 0.09s,
+    background 0.15s;
+}
+@media (hover: hover) {
+  .reach .small:hover {
+    color: var(--ink);
+    background: var(--pale);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+}
+.reach .small:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 var(--ink);
+}
 .small {
   min-height: 38px;
   padding: 0.4em 0.8em;
@@ -1242,7 +1271,7 @@ html.drive body {
     transform: translateX(1px);
   }
 }
-.page {
+:is(.page, .clip) {
   transition: transform 0.25s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .wheel {
@@ -1250,7 +1279,8 @@ html.drive body {
   transform-box: fill-box;
   transform-origin: center;
 }
-#spec:hover .page {
+#spec:hover .page,
+#mycv:is(:hover, :focus-visible) .clip {
   transform: translate(-2px, -4px) rotate(-4deg);
 }
 /* the conveyor comes out from behind this line. The drawing itself ends there (cut in stage.js), so that a wave of paint can run under the words */
@@ -2219,7 +2249,7 @@ html.drive body {
   .drive .belt {
     top: 25px;
     left: calc(var(--wall) + 20px);
-    right: 262px;
+    right: calc(var(--gut) + 288px); /* the icons and a bit of air */
   }
   .drive .take {
     left: calc(var(--wall) + 26px);
@@ -2267,17 +2297,6 @@ html.drive body {
     --wall: clamp(392px, 34vw, 540px);
   }
 }
-/* a small phone lying on its side: the bar has a line of its own, above the robot */
-@media (max-width: 739px) and (max-height: 560px) and (orientation: landscape) {
-  .drive .belt {
-    top: 82px;
-    left: 8px;
-    right: 55%;
-  }
-  #line {
-    gap: 4px;
-  }
-}
 /* no room beside the tools: then it hangs under them */
 @media (min-width: 980px) and (max-width: 1239px) {
   /* in two lines it still stands beside the picture */
@@ -2291,7 +2310,7 @@ html.drive body {
   }
 }
 /* there it hangs right above the robot, and still beside the tools */
-@media (min-width: 1580px) {
+@media (min-width: 1760px) {
   .drive .belt {
     left: var(--wall);
     right: 0;
@@ -2310,10 +2329,11 @@ html.drive body {
   }
   .tools {
     gap: 1px;
+    --icon: clamp(29px, (100vw - 140px) / 5 - 8px, 42px); /* five of them beside the name */
   }
   .tools svg {
-    width: 42px;
-    height: 42px;
+    width: var(--icon);
+    height: var(--icon);
   }
   .plate div {
     grid-template-columns: 5.2em 1fr;
@@ -2519,11 +2539,18 @@ html.drive body {
     top: 76px;
     left: var(--side, 46%);
   }
+  .tools {
+    gap: 2px;
+  }
+  .tools svg {
+    width: 40px;
+    height: 40px;
+  }
   /* there it hangs between the name and the tools */
   .drive .belt {
     top: 21px;
     left: 146px;
-    right: 252px;
+    right: calc(var(--gut) + 258px);
   }
   .drive .belt > button {
     display: none; /* a swipe does the same */
@@ -2545,6 +2572,17 @@ html.drive body {
   }
   .drive main > section {
     padding-bottom: 80px;
+  }
+}
+/* a small phone lying on its side: the bar has a line of its own, above the robot */
+@media (max-width: 739px) and (max-height: 560px) and (orientation: landscape) {
+  .drive .belt {
+    top: 89px;
+    left: 8px;
+    right: 55%;
+  }
+  #line {
+    gap: 4px;
   }
 }
 
@@ -2668,6 +2706,17 @@ html.drive body {
     font-size: min(30px, calc((var(--wall) - 54px) / 12));
     white-space: nowrap;
   }
+  /* the contacts as well: one turn of the wheel leads on */
+  .drive #contact h2 {
+    font-size: min(36px, calc((var(--wall) - 54px) / 10.9));
+    white-space: nowrap;
+  }
+  .drive .reach {
+    margin-block: 0.5em;
+  }
+  .drive .reach li {
+    padding-block: 0.25em;
+  }
   .drive .pile > li > .head > button {
     --size: calc(29px - var(--deep, 0) * 1.6px);
     padding-block: calc(5px - var(--deep, 0) * 0.8px);
@@ -2773,9 +2822,8 @@ html.drive body {
   .logo {
     width: 78px;
   }
-  .tools svg {
-    width: 37px;
-    height: 37px;
+  .tools {
+    --icon: clamp(27px, (100vw - 130px) / 5 - 8px, 37px);
   }
   .how.short em {
     display: none;

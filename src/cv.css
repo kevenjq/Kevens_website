@@ -1,0 +1,782 @@
+/* The window with the CV, see cv.js. It has its own colours, because behind it may be a machine or a blueprint. */
+.cv {
+  --ink: #14110f;
+  --white: #fffaf0;
+  --grab: #2c4bff;
+  --pale: #ffd3a3;
+  --night: #2a2a30;
+  --bar: 58px;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(1320px, 100vw - 56px);
+  max-width: none;
+  height: calc(100dvh - 50px);
+  max-height: none;
+  translate: 0 -4px; /* its shadow belongs to it */
+  color: var(--ink);
+  background: var(--ink); /* so that nothing of the page shines through beside the frame */
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 8px 0 var(--ink);
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none; /* but the words of the CV may be */
+}
+.cv[open] {
+  display: grid;
+  grid-template: var(--bar) minmax(0, 1fr) / 172px minmax(0, 1fr);
+}
+.cv::backdrop {
+  background: rgb(20 17 15 / 0.5);
+  animation: cv-dusk 0.25s;
+}
+.cv.going::backdrop {
+  background: transparent;
+  transition: background 0.22s;
+}
+@keyframes cv-dusk {
+  from {
+    background: transparent;
+  }
+}
+html:has(> body > .cv[open]) {
+  overflow: hidden; /* the sheets behind it stay where they are */
+}
+/* while the sheet is in the air it is above everything, only its end stays inside of the frame */
+.cv.flying,
+.cv.flying .desk {
+  overflow: visible;
+}
+.cv.flying .desk {
+  z-index: 4;
+  clip-path: inset(-100vh -100vw 0);
+  padding-right: calc(var(--side) + var(--bar-w, 0px));
+}
+/* on the way out it leaves behind the bar, or what was scrolled away would jump over it */
+.cv.going .desk {
+  z-index: 0;
+  clip-path: inset(calc(var(--bar) * -1) -100vw 0);
+  box-shadow: none !important;
+}
+
+/* ---------- the bar ---------- */
+.cv .bar {
+  grid-column: 1 / -1;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px 0 14px;
+  color: var(--white);
+  background: var(--night);
+  border-bottom: 2.5px solid var(--ink);
+  border-radius: 15.5px 15.5px 0 0;
+  animation: cv-drop 0.4s cubic-bezier(0.25, 1.3, 0.45, 1);
+}
+@keyframes cv-drop {
+  from {
+    transform: translateY(-110%);
+  }
+}
+.cv .who {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0;
+  white-space: nowrap;
+}
+.cv .who > b {
+  font:
+    900 17px/1 Anybody,
+    'Arial Black',
+    sans-serif;
+}
+/* a pin of the kit holds the bar */
+.cv .who > i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    linear-gradient(var(--ink) 0 0) 50% / 10px 3.4px no-repeat,
+    linear-gradient(var(--ink) 0 0) 50% / 3.4px 10px no-repeat,
+    #ff7a1a;
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 2px #5a616b;
+}
+.cv .count {
+  font-size: 14px;
+  color: #c9c6c0;
+}
+.cv .count b {
+  display: inline-block;
+  min-width: 1.9em;
+  padding: 2px 6px;
+  text-align: center;
+  color: var(--white);
+  background: var(--ink);
+  border-radius: 6px;
+}
+.cv .tray {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 auto;
+}
+.cv .ends {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cv hr {
+  width: 2px;
+  height: 26px;
+  margin: 0 7px;
+  border: 0;
+  background: rgb(255 250 240 / 0.28);
+}
+.cv .bar :is(button, a) {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  cursor: pointer;
+  transition:
+    background 0.13s,
+    color 0.13s,
+    transform 0.09s;
+  -webkit-tap-highlight-color: transparent;
+}
+/* two fingers that land on a bar must not enlarge the whole page */
+.cv .bar,
+.cv .bar * {
+  touch-action: pan-x pan-y;
+}
+/* and where it has been enlarged, every finger helps to get out of it */
+.cv.lens :is(.bar, .bar *, .desk, .desk *) {
+  touch-action: auto;
+  overscroll-behavior: auto;
+}
+.cv .bar svg {
+  display: block;
+  width: 25px;
+  height: 25px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (hover: hover) {
+  .cv .bar :is(button, a):hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--pale);
+  }
+}
+.cv .bar :is(button, a):active:not(:disabled) {
+  transform: translateY(2px);
+}
+.cv .bar button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.cv .bar button[aria-pressed='true'] {
+  color: var(--white);
+  background: var(--grab);
+  box-shadow: none;
+}
+.cv .bar button[aria-pressed='true']:not(:active) {
+  transform: none;
+}
+@media (hover: hover) {
+  .cv .bar button[aria-pressed='true']:hover {
+    color: var(--white);
+    background: #5b74ff;
+  }
+}
+.cv :is(.bar button, .bar a, .thumb):focus-visible {
+  outline: 3px solid #9fd0ff;
+  outline-offset: 2px;
+}
+.cv .bar .save {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  padding: 0 14px 0 10px;
+  margin-right: 6px;
+  font:
+    700 15px/1 'Instrument Sans',
+    sans-serif;
+  color: var(--white);
+  background: var(--grab);
+}
+.cv .bar [data-do='close'] svg {
+  stroke-width: 3.2;
+  transition: transform 0.15s;
+}
+@media (hover: hover) {
+  .cv .bar [data-do='close']:hover svg {
+    transform: rotate(90deg);
+  }
+}
+/* taking back only makes sense once something has been drawn */
+.cv:not(.pen, .drawn) .tray > :is([data-do='undo'], [data-do='redo']) {
+  opacity: 0.32;
+}
+/* the display of a robot */
+.cv .bar .lcd {
+  width: 74px;
+  height: 34px;
+  border-radius: 8px;
+  color: var(--ink);
+  background: #c8dcae;
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 0 0 2px #5a616b;
+}
+.cv .bar .lcd svg {
+  width: auto;
+  height: 26px;
+  fill: currentColor;
+  stroke: none;
+}
+@media (hover: hover) {
+  .cv .bar .lcd:hover:not(:disabled) {
+    background: #d9eabf;
+  }
+}
+
+/* ---------- the previews ---------- */
+.cv .rail {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 0 12px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  background: #3b3d45;
+  border-right: 2.5px solid var(--ink);
+  border-radius: 0 0 0 15.5px;
+  animation: cv-slide 0.42s cubic-bezier(0.25, 1.25, 0.45, 1);
+}
+@keyframes cv-slide {
+  from {
+    transform: translateX(-104%);
+  }
+}
+.cv .thumb {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 2px;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+}
+.cv .thumb > b {
+  font-size: 14px;
+  color: var(--white);
+}
+.cv .map {
+  --side: 108px;
+  position: relative;
+  display: block;
+  width: var(--side);
+  height: calc(var(--side) * var(--h) / var(--w));
+  background: #fff;
+  outline: 5px solid transparent;
+}
+.cv .thumb[aria-current] .map {
+  outline-color: #79bfff;
+}
+@media (hover: hover) {
+  .cv .thumb:hover .map {
+    outline-color: var(--pale);
+  }
+}
+.cv .map svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* the part one is reading */
+.cv .map i {
+  position: absolute;
+  background: rgb(121 191 255 / 0.28);
+  border: 2px solid var(--grab);
+  border-radius: 2px;
+}
+.cv .helper {
+  flex: none;
+  width: 118px;
+  margin-top: auto;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  overflow: visible;
+}
+/* a long CV needs the place for its pages */
+.cv .thumb:nth-child(3) ~ .helper {
+  display: none;
+}
+.cv .k {
+  fill: var(--night);
+}
+.cv .eye {
+  translate: var(--ex, 0) var(--ey, 0);
+  transition: translate 0.12s ease-out;
+}
+.cv .lid {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: cv-blink 5.6s 1.6s infinite;
+  transform: scaleY(0);
+}
+@keyframes cv-blink {
+  0%,
+  3.4%,
+  100% {
+    transform: scaleY(0);
+  }
+  1.5% {
+    transform: scaleY(1);
+  }
+}
+.cv .arm {
+  transform-origin: 104px 74px;
+  animation: cv-hello 0.5s 0.35s ease-in-out 4 alternate;
+}
+@keyframes cv-hello {
+  to {
+    transform: rotate(15deg);
+  }
+}
+.cv:not(.pen) .pencil {
+  display: none;
+}
+
+/* ---------- the sheet ---------- */
+.cv .desk {
+  --side: 34px;
+  position: relative;
+  z-index: 0;
+  display: flex;
+  min-width: 0;
+  padding: 26px var(--side) 40px;
+  background: var(--ground);
+  border-radius: 0 0 15.5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  outline: none;
+  scrollbar-color: var(--ink) transparent;
+}
+@keyframes cv-rise {
+  from {
+    transform: translateY(110%);
+  }
+}
+.cv.keys .desk:focus-visible {
+  box-shadow: inset 0 0 0 3px var(--grab);
+}
+.cv .stack {
+  position: relative;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 32px;
+  margin: auto;
+  transform-origin: 0 0;
+}
+.cv .slot {
+  position: relative;
+  width: calc(var(--sw) * var(--z) * 1px);
+  height: calc(var(--sh) * var(--z) * 1px);
+  outline: 2.5px solid var(--ink);
+  box-shadow: 0 8px 0 2.5px var(--ink);
+  background: #fff;
+}
+.cv .leaf {
+  position: relative;
+  width: calc(var(--w) * var(--z) * 1px);
+  height: calc(var(--h) * var(--z) * 1px);
+}
+.cv .leaf > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.cv .words {
+  -webkit-user-select: text;
+  user-select: text;
+}
+:is(.cv, #cv-print) .words :is(p, h2, h3, ul, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font: inherit;
+  letter-spacing: 0;
+  font-size: 0; /* the ends of the lines take no room */
+  line-height: 0;
+}
+:is(.cv, #cv-print) .words span {
+  position: absolute;
+  left: calc(var(--x) * var(--z) * 1px);
+  top: calc((var(--y) - var(--s) * 0.95) * var(--z) * 1px);
+  font:
+    400 calc(var(--s) * var(--z) * 1px) / 1.22 Arial,
+    Helvetica,
+    sans-serif;
+  white-space: pre;
+  color: transparent;
+  padding-right: calc(var(--r, 0) * var(--z) / var(--k, 1) * 1px);
+  transform-origin: 0 0;
+  transform: scaleX(var(--k, 1));
+  cursor: text;
+}
+:is(.cv, #cv-print) .words .b {
+  font-weight: 700;
+}
+.cv .words ::selection {
+  color: transparent;
+  background: rgb(44 75 255 / 0.3);
+}
+:is(.cv, #cv-print) .words a {
+  position: absolute;
+  left: calc((var(--x) - 1.5) * var(--z) * 1px);
+  top: calc((var(--y) - 1.5) * var(--z) * 1px);
+  width: calc((var(--l) + 3) * var(--z) * 1px);
+  height: calc((var(--t) + 3) * var(--z) * 1px);
+  border-radius: 4px;
+  background: none;
+  box-shadow: none;
+}
+.cv .words a:hover {
+  background: rgb(255 122 26 / 0.26);
+}
+/* on a small sheet the links are too low to be meant: two taps enlarge it */
+@media (pointer: coarse) {
+  .cv.tiny .words a {
+    pointer-events: none;
+  }
+}
+.cv .words a:focus-visible {
+  outline: 2.5px solid var(--grab);
+  outline-offset: 1px;
+}
+.cv .ink {
+  pointer-events: none;
+  fill: none;
+  stroke: var(--grab);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cv.pen .ink {
+  pointer-events: all;
+  touch-action: none;
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 30 30'%3E%3Cpath d='M3 27l1.7-7L20.4 4.3a3 3 0 0 1 4.2 0l1.1 1.1a3 3 0 0 1 0 4.2L10 25.3z' fill='%232c4bff' stroke='%2314110f' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M3 27l1.7-7 5.3 5.3z' fill='%23fffaf0' stroke='%2314110f' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E")
+      3 27,
+    crosshair;
+}
+/* turned to the left by quarters: a lying sheet has a lying place, on the desk and on the map */
+.cv .slot {
+  --sw: var(--w);
+  --sh: var(--h);
+}
+.cv:is([data-spin='1'], [data-spin='3']) .slot {
+  --sw: var(--h);
+  --sh: var(--w);
+}
+.cv:is([data-spin='1'], [data-spin='2'], [data-spin='3']) .leaf {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(var(--angle));
+}
+.cv[data-spin='1'] {
+  --angle: -90deg;
+}
+.cv[data-spin='2'] {
+  --angle: 180deg;
+}
+.cv[data-spin='3'] {
+  --angle: 90deg;
+}
+.cv:is([data-spin='1'], [data-spin='3']) .map {
+  height: calc(var(--side) * var(--w) / var(--h));
+}
+.cv:is([data-spin='1'], [data-spin='2'], [data-spin='3']) .map svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(var(--angle));
+}
+.cv:is([data-spin='1'], [data-spin='3']) .map svg {
+  width: calc(var(--side) * var(--w) / var(--h));
+  height: var(--side);
+}
+/* two hands hold it up */
+.cv .hand {
+  position: absolute;
+  top: min(9%, 104px);
+  width: 40px;
+  pointer-events: none;
+}
+.cv .hand svg {
+  display: block;
+  width: 100%;
+  stroke: var(--ink);
+  stroke-width: 2.6;
+  overflow: visible;
+}
+.cv .hand.r {
+  right: -26px;
+}
+.cv .hand.l {
+  left: -26px;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 1010px) {
+  .cv .count {
+    display: none;
+  }
+}
+/* ---------- smaller windows: the tools lie under the thumb ---------- */
+@media (max-width: 1099px) {
+  .cv .save span {
+    display: none;
+  }
+  .cv .bar .save {
+    width: 46px;
+    padding: 0;
+  }
+}
+@media (max-width: 899px), (max-width: 979px) and (max-height: 480px) {
+  .cv {
+    --bar: 54px;
+    inset: 0;
+    translate: none;
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .cv[open] {
+    grid-template: calc(var(--bar) + env(safe-area-inset-top)) minmax(0, 1fr) calc(var(--bar) + env(safe-area-inset-bottom)) / minmax(0, 1fr);
+  }
+  /* the tools are fixed to the lower edge. Would the whole bar move, they would move along */
+  .cv .bar {
+    justify-content: space-between;
+    padding: env(safe-area-inset-top) 8px 0 12px;
+    animation: none;
+  }
+  .cv :is(.who, .ends) {
+    animation: cv-drop 0.4s cubic-bezier(0.25, 1.3, 0.45, 1);
+  }
+  .cv .rail {
+    display: none;
+  }
+  .cv .tray {
+    position: fixed;
+    inset: auto 0 0;
+    height: calc(var(--bar) + env(safe-area-inset-bottom));
+    padding: 0 6px env(safe-area-inset-bottom);
+    justify-content: center;
+    gap: clamp(0px, 1.4vw, 8px);
+    background: var(--night);
+    border-top: 2.5px solid var(--ink);
+    animation: cv-rise 0.4s cubic-bezier(0.25, 1.3, 0.45, 1);
+  }
+  .cv hr {
+    margin: 0 clamp(2px, 1vw, 8px);
+  }
+  .cv .save span {
+    display: inline;
+  }
+  .cv .bar .save {
+    width: auto;
+    padding: 0 13px 0 9px;
+  }
+  .cv .desk {
+    --side: 15px;
+    grid-row: 2;
+    padding-block: 16px 30px;
+  }
+  .cv :is(.bar, .rail, .desk) {
+    border-radius: 0;
+  }
+  .cv .hand {
+    width: 27px;
+  }
+  .cv .hand.r {
+    right: -15px;
+  }
+  .cv .hand.l {
+    left: -15px;
+  }
+}
+@media (max-width: 899px) and (min-width: 520px) {
+  .cv .desk {
+    --side: 28px;
+    padding-block: 22px 36px;
+  }
+}
+/* what is not needed to read goes first */
+@media (max-width: 519px) {
+  .cv :is(.ends > [data-do='print'], .ends > .tab, .who > i, .count) {
+    display: none;
+  }
+  .cv .bar {
+    gap: 6px;
+  }
+}
+@media (max-width: 389px) {
+  .cv .save span {
+    display: none;
+  }
+  .cv .bar .save {
+    width: 46px;
+    padding: 0;
+  }
+}
+/* the smallest phones: what belongs to the pen comes with the pen, and what does not makes room for it */
+@media (max-width: 359px) {
+  .cv:not(.pen, .drawn) .tray > :is(hr:last-of-type, [data-do='undo'], [data-do='redo']),
+  .cv.pen .tray > :is(hr:first-of-type, [data-do='page'], [data-do='width'], [data-do='turn']) {
+    display: none;
+  }
+  .cv.drawn:not(.pen) .tray > :is([data-do='page'], [data-do='width'], hr:first-of-type) {
+    display: none;
+  }
+  .cv .bar .lcd {
+    width: 62px;
+  }
+  .cv .bar .lcd svg {
+    height: 22px;
+  }
+}
+/* a phone on its side has no height to give away: all the tools in one line, and the name stays out */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 979px) {
+  .cv {
+    --bar: 46px;
+  }
+  .cv[open] {
+    grid-template: var(--bar) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .cv .bar {
+    justify-content: space-between;
+    padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+    animation: cv-drop 0.4s cubic-bezier(0.25, 1.3, 0.45, 1);
+  }
+  .cv :is(.tray, .ends) {
+    animation: none;
+  }
+  .cv :is(.who, .rail, .save span) {
+    display: none;
+  }
+  .cv .bar .save {
+    width: 46px;
+    padding: 0;
+  }
+  .cv .tray {
+    position: static;
+    height: auto;
+    padding: 0;
+    border: 0;
+    margin: 0;
+  }
+}
+/* low windows: the little one needs its place, or it stays away */
+@media (max-height: 520px) {
+  .cv .helper {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cv,
+  .cv *,
+  .cv::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (forced-colors: active) {
+  .cv .leaf {
+    forced-color-adjust: none; /* paper is white */
+  }
+  .cv .desk:focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .cv .bar :is(button, a) {
+    border: 1px solid ButtonBorder;
+  }
+  .cv .bar button[aria-pressed='true'] {
+    background: Highlight;
+  }
+}
+
+/* ---------- on paper ---------- */
+#cv-print {
+  display: none;
+}
+@media print {
+  html.cv-print,
+  html.cv-print body {
+    height: auto !important;
+    min-height: 0;
+    overflow: visible !important;
+    background: none !important;
+  }
+  html.cv-print body > :not(#cv-print) {
+    display: none !important;
+  }
+  html.cv-print #cv-print {
+    display: block;
+  }
+  #cv-print > div {
+    position: relative;
+    break-after: page;
+  }
+  #cv-print > div:last-of-type {
+    break-after: auto;
+  }
+  #cv-print .words {
+    --z: calc(96 / 72);
+    position: absolute;
+    inset: 0;
+  }
+  #cv-print svg {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 100vh;
+  }
+  #cv-print .ink {
+    position: absolute;
+    inset: 0;
+    fill: none;
+    stroke: #2c4bff;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

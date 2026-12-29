@@ -27,6 +27,8 @@ and on the first homepage:
   DynaPuff. Copyright 2021 The DynaPuff Project Authors (https://github.com/googlefonts/dynapuff)
   Gabriela. Copyright 2013 The Gabriela Project Authors (https://github.com/etunni/Gabriela), with Reserved Font Name "Gabriela"
   Macondo. Copyright (c) 1997-2011 John Vargas Beltran (www.johnvargasbeltran.com), with Reserved Font Name Macondo
+and in the CV, under the Apache License 2.0, whose text is in licences/apache-2.0.txt:
+  Roboto. Copyright 2011 Google Inc.
 
 The first homepage also contains, under the MIT licence below:
   React, React DOM, Scheduler, use-sync-external-store. Copyright (c) Meta Platforms, Inc. and affiliates

@@ -4,6 +4,7 @@
    Behind it a motor turns a radar, beside it a motor and a belt turn two tyres that push the CV out between them and a second pair.
    It is put together the way it could be: the controller brings its beams, its shaft and the stems along, then the keys are pushed on. */
 import * as T from 'three';
+import page from 'virtual:cv-lines';
 import { SLOT as S, print } from '../ink.js';
 import * as P from '../parts.js';
 import { Kit, Swarm, p, pose, screen } from '../kit.js';
@@ -110,25 +111,14 @@ const cap = () => {
   g.computeVertexNormals();
   return g;
 };
-/* the CV as a layout: a name, a portrait, two columns, rules. Nothing to read. */
+/* the CV as it is set, taken from public/cv.pdf. From here it is only strokes: to read it, one takes it out */
 const cv = (c, w) => {
-  const m = 0.14,
-    bar = (x, y, l, t, a = 1) => {
-      c.globalAlpha = a;
-      c.fillRect(x, y, l, t);
-      c.globalAlpha = 1;
-    };
-  bar(m, m, 0.8, 0.14);
-  bar(m, m + 0.21, 0.52, 0.06, 0.55);
-  bar(w - m - 0.32, m, 0.32, 0.32, 0.85);
-  bar(m, 0.58, w - 2 * m, 0.022);
-  for (let i = 0; i < 5; i++) {
-    const y = 0.7 + i * 0.42;
-    bar(m, y, 0.32, 0.055);
-    bar(m, y + 0.09, 0.22, 0.035, 0.45);
-    bar(0.62, y, 0.62, 0.055);
-    [1.05, 0.98, 0.74].forEach((l, k) => bar(0.62, y + 0.11 + k * 0.08, l, 0.034, 0.45));
+  const k = w / page.w;
+  for (const [x, y, l, s, kind] of page.lines) {
+    c.globalAlpha = kind ? 1 : 0.55;
+    c.fillRect(x * k, (y - s * 0.62) * k, l * k, s * (kind ? 0.66 : 0.46) * k);
   }
+  c.globalAlpha = 1;
 };
 
 /* a frame round a key */
